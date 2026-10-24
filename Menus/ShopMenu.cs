@@ -137,6 +137,18 @@ namespace SunHavenAccess.Menus
 
         private static void Open(List<BuyableItem> items)
         {
+            // Le texte affiché par la vignette n'est fiable que s'il diffère d'une ligne à l'autre :
+            // des vignettes recyclées gardent parfois le texte du modèle, identique partout — douze
+            // entrées « mushroom » signalées en jeu. Dans ce cas, chaque nom vient de l'identifiant
+            // de l'objet, qui, lui, est propre à la ligne.
+            _distrustShown = items.Select(i => TextUtil.Clean(i.itemNameTMP?.text))
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .GroupBy(t => t).Any(g => g.Count() > 1);
+
+            foreach (BuyableItem item in items)
+                Plugin.Log?.LogInfo($"Boutique : ligne id={IdOf(item)} texte=\"{TextUtil.Clean(item.itemNameTMP?.text)}\" "
+                    + $"base=\"{ItemNames.Get(IdOf(item))}\"");
+
             var entries = items.Select(Describe).ToList();
 
             // LA LISTE S'ANNONCE. Elle s'ouvrait en silence, pour ne pas parler par-dessus le
@@ -174,6 +186,9 @@ namespace SunHavenAccess.Menus
             return string.IsNullOrEmpty(price) ? name + stock : $"{name}, {price}{stock}";
         }
 
+        /// <summary>Vrai, pour la boutique ouverte, quand les textes des vignettes se répètent.</summary>
+        private static bool _distrustShown;
+
         private static int IdOf(BuyableItem item)
         {
             try { return item.itemImage?.Item?.ID() ?? 0; }
@@ -187,7 +202,7 @@ namespace SunHavenAccess.Menus
             // joueur. Notre base d'identifiants, elle, ne rend le nom traduit qu'une fois chargé et
             // répond entre-temps par le nom interne anglais — d'où des articles en anglais.
             string shown = TextUtil.Clean(item.itemNameTMP?.text);
-            if (!string.IsNullOrWhiteSpace(shown) && IdOf(item) != 0) return shown;
+            if (!_distrustShown && !string.IsNullOrWhiteSpace(shown) && IdOf(item) != 0) return shown;
 
             try
             {
