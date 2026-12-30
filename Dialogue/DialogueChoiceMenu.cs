@@ -103,7 +103,10 @@ namespace SunHavenAccess.Dialogue
 
             foreach (var option in options)
             {
-                string text = TextUtil.Clean(option.Item4);
+                // Le jeu met une pièce devant « Qu'est-ce que tu vends ? » : un pictogramme, pas
+                // un prix. En tête de choix, il se lisait « pièces d'or Qu'est-ce que tu vends ? ».
+                string text = TextUtil.Clean(System.Text.RegularExpressions.Regex.Replace(
+                    option.Item4 ?? string.Empty, "^\\s*<sprite[^>]*>", string.Empty));
                 if (string.IsNullOrWhiteSpace(text)) text = Localization.Language.T("Réponse", "Reply");
 
                 // Le jeu grise les réponses indisponibles en rouge ; à l'oreille il faut le dire,

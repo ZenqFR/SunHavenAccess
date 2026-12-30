@@ -51,6 +51,10 @@
       <HintPath>$(ManagedDir)\UnityEngine.ScreenCaptureModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="MemoryPack.Core">
       <HintPath>$(ManagedDir)\MemoryPack.Core.dll</HintPath>
       <Private>false</Private>

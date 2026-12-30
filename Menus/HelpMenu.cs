@@ -247,8 +247,8 @@ namespace SunHavenAccess.Menus
             "Les avertissements. Trois choses ne s'entendent pas alors qu'elles se voient d'un coup d'œil, " +
             "et le mod les annonce désormais. Le SAC PLEIN, dès l'avant-dernier emplacement libre : " +
             "sans lui, on récolte pendant dix minutes en croyant engranger, et tout ce qu'on ramasse est perdu. " +
-            "La VIE, à la moitié, au quart, puis critique. Et la NUIT, à minuit puis à une heure, " +
-            "parce qu'on s'évanouit à deux heures et qu'on y perd sa journée. " +
+            "La VIE, à la moitié, au quart, puis critique. Et la NUIT, à 22 heures puis à 23 heures, " +
+            "parce qu'on s'évanouit à minuit et qu'on y perd sa journée. " +
             "Chaque seuil ne parle qu'une fois et ne se réarme qu'en repassant au-dessus : un avertissement " +
             "répété devient un bruit de fond qu'on cesse d'écouter.",
 
@@ -445,6 +445,10 @@ namespace SunHavenAccess.Menus
             "Mana. It is not a spell reserve: it is the gauge your tools drain, and at zero the pickaxe, " +
             "the hoe and the watering can simply stop working. The mod warns you at half, at a quarter, nearly dry, then empty — " +
             "without which the tool would stop dead with nothing to explain why. A night's sleep restores it.",
+
+            "Warnings. The mod tells you when your backpack is nearly full, when your health reaches half, " +
+            "a quarter, then critical, and at 10 and 11 p.m.: you pass out at midnight and lose part of your money. " +
+            "Each threshold speaks only once.",
 
             $"Exploring without moving: the free tile cursor. {K(ModConfig.FreeCursorToggle)} turns it on. " +
             "The arrows then move it tile by tile anywhere on the map, and each tile is described with its direction and distance. " +

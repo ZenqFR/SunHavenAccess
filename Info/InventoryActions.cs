@@ -38,7 +38,9 @@ namespace SunHavenAccess.Info
             Inventory bag = Bag();
             if (bag == null) return;
 
-            if (ChestState.IsOpen && Menus.ZoneNavigator.CurrentZone() == Menus.ZoneNavigator.Zone.Chest)
+            ItemActions.KeepPlace();
+
+            if (ChestState.IsOpen &&Menus.ZoneNavigator.CurrentZone() == Menus.ZoneNavigator.Zone.Chest)
             {
                 Inventory chest = ChestState.Contents;
                 chest.Sort();
@@ -113,6 +115,8 @@ namespace SunHavenAccess.Info
 
             var moved = new Dictionary<string, int>();
             int chestsFilled = 0;
+
+            ItemActions.KeepPlace();
 
             if (ChestState.IsOpen)
             {

@@ -163,7 +163,7 @@ namespace SunHavenAccess.Util
             ["chicken"] = "Poule", ["cow"] = "Vache", ["sheep"] = "Mouton",
             ["pig"] = "Cochon", ["horse"] = "Cheval", ["fox"] = "Renard",
             ["cat"] = "Chat", ["dog"] = "Chien", ["monster"] = "Monstre",
-            ["enemy"] = "Ennemi", ["boss"] = "Boss", ["bed"] = "Lit",
+            ["enemy"] = "Ennemi", ["boss"] = "Boss", ["bed"] = "Lit", ["bedroom"] = "Chambre",
             ["furniture"] = "Meuble", ["storage"] = "Rangement", ["main"] = "Principal",
         };
 
@@ -177,6 +177,17 @@ namespace SunHavenAccess.Util
         /// </summary>
         private static readonly Dictionary<string, string> ExactPhrases = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
         {
+            // Boutons sans texte du coffre.
+            ["BlackColor"] = "Coffre en noir", ["GrayColor"] = "Coffre en gris", ["WhiteColor"] = "Coffre en blanc",
+            ["PinkColor"] = "Coffre en rose", ["PurpleColor"] = "Coffre en violet", ["BlueColor"] = "Coffre en bleu",
+            ["GreenColor"] = "Coffre en vert", ["YellowColor"] = "Coffre en jaune", ["OrangeColor"] = "Coffre en orange",
+            ["RedColor"] = "Coffre en rouge", ["BrownColor"] = "Coffre en marron",
+            ["SortChestButton"] = "Trier le coffre",
+            ["TransferAllToInventoryButton"] = "Tout prendre",
+            ["TransferAllToChestButton"] = "Tout déposer dans le coffre",
+            ["TransferSimilarToInventoryButton"] = "Prendre les objets que vous avez déjà",
+            ["TransferSimilarToChestButton"] = "Ranger les objets déjà dans le coffre",
+
             ["MainMenuToggle"] = "Retour au menu principal",
             ["MainMenuButton"] = "Retour au menu principal",
             ["ToggleMainMenu"] = "Retour au menu principal",

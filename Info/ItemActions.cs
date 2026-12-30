@@ -172,9 +172,41 @@ namespace SunHavenAccess.Info
             _speakAt = Time.unscaledTime + Delay;
         }
 
+        private static GameObject _reselect;
+        private static float _reselectAt;
+
+        /// <summary>
+        /// À appeler AVANT un tri ou un rangement. Le jeu recrée alors les icônes : la sélection
+        /// s'échappait (jusque sur les boutons de couleur du coffre) et son annonce coupait le
+        /// compte-rendu. On retient l'emplacement, on se tait, puis on y revient.
+        /// </summary>
+        internal static void KeepPlace()
+        {
+            FocusReader.Mute(0.5f);
+            TooltipReader.Mute(0.5f);
+
+            GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected == null) return;
+
+            Slot slot = selected.GetComponent<Slot>();
+            ItemIcon icon = selected.GetComponent<ItemIcon>();
+            if (slot == null && icon != null) slot = icon.slot;
+            if (slot == null) return;
+
+            _reselect = slot.gameObject;
+            _reselectAt = Time.unscaledTime + 0.15f;
+        }
+
         /// <summary>Coût nul tant qu'aucune action n'attend son compte-rendu.</summary>
         internal static void Tick()
         {
+            if (_reselect != null && Time.unscaledTime >= _reselectAt)
+            {
+                if (EventSystem.current != null && _reselect.activeInHierarchy)
+                    EventSystem.current.SetSelectedGameObject(_reselect);
+                _reselect = null;
+            }
+
             if (_pending == null || Time.unscaledTime < _speakAt) return;
             string message = _pending;
             _pending = null;

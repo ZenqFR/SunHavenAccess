@@ -43,10 +43,14 @@ namespace SunHavenAccess.Menus
         private static readonly List<(Func<string> Label, Action<int> Cycle)> _modSettings =
             new List<(Func<string>, Action<int>)>();
 
+        /// <summary>Boutons du panneau (rubriques, sauvegarder et quitter…), après les réglages.</summary>
+        private static readonly List<Button> _buttons = new List<Button>();
+
         public static void Open()
         {
             _controls.Clear();
             _modSettings.Clear();
+            _buttons.Clear();
 
             var entries = new List<string>();
 
@@ -59,7 +63,9 @@ namespace SunHavenAccess.Menus
                 Localization.Language.T("Mode bref dans l'inventaire", "Brief mode in the inventory"));
             AddBearingSetting(entries);
 
-            foreach (Selectable control in GameControls())
+            Transform panel = MajorPanel.Named("Settings");
+
+            foreach (Selectable control in GameControls(panel))
             {
                 string label = LabelOf(control);
                 if (label == null) continue;
@@ -67,7 +73,52 @@ namespace SunHavenAccess.Menus
                 entries.Add(Describe(label, control));
             }
 
-            ListMenu.Open("Réglages", entries, onAdjust: Adjust);
+            // « Sauvegarder et quitter » et les rubriques Affichage et Audio sont des boutons :
+            // sans ces lignes, la liste les cachait et le clavier n'y menait plus.
+            if (panel != null)
+            {
+                foreach (Button button in panel.GetComponentsInChildren<Button>(false))
+                {
+                    string label = TextUtil.Clean(button.GetComponentInChildren<TMP_Text>()?.text);
+                    if (!button.interactable || string.IsNullOrWhiteSpace(label)
+                        || button.GetComponentInParent<TMP_Dropdown>() != null) continue;
+                    _buttons.Add(button);
+                    entries.Add(Localization.Language.T($"{label}, bouton", $"{label}, button"));
+                }
+            }
+
+            int values = _modSettings.Count + _controls.Count;
+            ListMenu.Open("Réglages", entries,
+                onActivate: index =>
+                {
+                    if (index >= values) Press(index - values);
+                    else Speak(Adjust(index, 1));
+                },
+                onAdjust: Adjust,
+                keepOpen: index => index < values);
+        }
+
+        private static void Speak(string line)
+        {
+            if (line != null) TolkSpeech.Speak(line, true);
+        }
+
+        private static void Press(int index)
+        {
+            if (index < 0 || index >= _buttons.Count) return;
+            Button button = _buttons[index];
+            if (button == null) return;
+
+            // La fenêtre d'invitation de Steam est illisible : en coopération, la nôtre.
+            if (button.name.StartsWith("InviteFriends") && Info.Party.Active)
+            {
+                CoopMenu.OpenStatus();
+                return;
+            }
+
+            bool category = button.transform.parent != null && button.transform.parent.name == "PanelButtons";
+            button.onClick.Invoke();
+            if (category) Open(); // la rubrique a changé : on relit ses réglages
         }
 
         // ------------------------------------------------------------------ Réglages du mod
@@ -175,12 +226,16 @@ namespace SunHavenAccess.Menus
         /// action plutôt que de porter un état, et qui restent atteignables par la navigation
         /// ordinaire.
         /// </summary>
-        private static IEnumerable<Selectable> GameControls()
+        private static IEnumerable<Selectable> GameControls(Transform panel)
         {
             try
             {
-                return MenuNavigator.VisibleSelectables()
-                    .Where(s => s is Toggle || s is Slider || s is TMP_Dropdown || s is Dropdown);
+                // Le panneau entier, lignes défilées hors champ comprises ; hors du menu de la
+                // partie (options du menu principal), ce qui est à l'écran.
+                IEnumerable<Selectable> candidates = panel != null
+                    ? panel.GetComponentsInChildren<Selectable>(false)
+                    : (IEnumerable<Selectable>)MenuNavigator.VisibleSelectables();
+                return candidates.Where(s => s is Toggle || s is Slider || s is TMP_Dropdown || s is Dropdown);
             }
             catch { return Enumerable.Empty<Selectable>(); }
         }
@@ -196,6 +251,16 @@ namespace SunHavenAccess.Menus
         {
             try
             {
+                // Chaque ligne du jeu pose son intitulé dans « DescriptionTMP », au-dessus du
+                // contrôle. Sans ce lien on lisait le nom de l'objet : « Bosses Basculer ».
+                Transform node = control.transform;
+                for (int up = 0; up < 3 && node.parent != null; up++)
+                {
+                    node = node.parent;
+                    var description = node.Find("DescriptionTMP")?.GetComponent<TMP_Text>();
+                    if (description != null) return TextUtil.Clean(description.text);
+                }
+
                 string text = UiTextExtractor.ExtractAll(control.gameObject);
                 text = TextUtil.Clean(text);
                 return string.IsNullOrWhiteSpace(text) ? null : text;
@@ -211,6 +276,9 @@ namespace SunHavenAccess.Menus
                     return Localization.Language.Pair(label, Localization.Language.T(
                         toggle.isOn ? "coché" : "décoché", toggle.isOn ? "ticked" : "unticked"));
                 case Slider slider:
+                    // Quand le jeu écrit la valeur sur le curseur (« 20 min »), c'est elle qui parle.
+                    string shown = TextUtil.Clean(slider.GetComponentInChildren<TMP_Text>()?.text);
+                    if (!string.IsNullOrWhiteSpace(shown)) return Localization.Language.Pair(label, shown);
                     return Localization.Language.Pair(label, Localization.Language.T(
                         $"{Percent(slider)} pour cent", $"{Percent(slider)} per cent"));
                 case TMP_Dropdown dropdown:
@@ -286,6 +354,15 @@ namespace SunHavenAccess.Menus
                         int wanted = dropdown.value + direction;
                         if (wanted < 0 || wanted >= dropdown.options.Count) return null;
                         dropdown.value = wanted;
+
+                        // Changer la langue ouvre une fenêtre de confirmation et ferme le menu :
+                        // sans la relayer, on restait devant une fenêtre muette.
+                        var confirm = dropdown.GetComponent<Wish.ConfirmLangaugeChange>();
+                        if (confirm != null)
+                        {
+                            AskLanguage(confirm, dropdown.options[wanted].text);
+                            return null;
+                        }
                         return Describe(label, dropdown);
                     }
 
@@ -304,6 +381,26 @@ namespace SunHavenAccess.Menus
             }
 
             return null;
+        }
+
+        /// <summary>La question du jeu avant de changer de langue, sous forme de liste.</summary>
+        private static void AskLanguage(Wish.ConfirmLangaugeChange confirm, string language)
+        {
+            ListMenu.Close(announce: false);
+            ListMenu.Open(
+                Localization.Language.T($"Passer le jeu en {language} ?", $"Switch the game to {language}?"),
+                new List<string>
+                {
+                    Localization.Language.T("Non, garder la langue actuelle", "No, keep the current language"),
+                    Localization.Language.T("Oui, changer : la partie est enregistrée et vous revenez au menu principal",
+                        "Yes, switch: the game is saved and you return to the main menu")
+                },
+                onActivate: choice =>
+                {
+                    if (confirm == null) return;
+                    if (choice == 1) confirm.ConfirmLanguageChange();
+                    else confirm.CloseUI();
+                });
         }
 
         private static string AdjustModSetting(int index, int direction)

@@ -23,6 +23,9 @@ namespace SunHavenAccess
         private void Awake()
         {
             Log = Logger;
+#if TESTHARNESS
+            Testing.TestHarness.StayOutOfTheWay(); // avant le premier son du jeu
+#endif
 
             // Sun Haven détruit lui-même les objets qu'il ne reconnaît pas (confirmé
             // empiriquement), y compris l'objet hébergeant BepInEx et donc notre plugin.

@@ -12,7 +12,7 @@ namespace SunHavenAccess.Info
     /// la barre de vie rougit, les cases du sac se remplissent, le ciel s'assombrit. Rien de tout
     /// cela ne s'entend. On récolte pendant dix minutes en croyant engranger alors que le sac est
     /// plein depuis le début ; on se fait tuer par un ennemi qu'on ne voyait pas venir ; on
-    /// s'évanouit à deux heures du matin en perdant sa journée et une part de son argent.
+    /// s’évanouit à minuit en perdant sa journée et une part de son argent.
     ///
     /// LA RÈGLE : PRÉVENIR AU FRANCHISSEMENT, PAS EN CONTINU. Chaque seuil ne parle qu'une fois, et
     /// ne se réarme qu'en repassant au-dessus. Un avertissement répété devient un bruit de fond
@@ -34,8 +34,8 @@ namespace SunHavenAccess.Info
         private static bool _warnedFull;
         private static int _nightStage = -1;
 
-        /// <summary>Heures auxquelles prévenir. Sun Haven fait s'évanouir à deux heures.</summary>
-        private static readonly int[] NightHours = { 0, 1 };
+        /// <summary>Heures auxquelles prévenir. Sun Haven fait s’évanouir à MINUIT, pas à deux heures.</summary>
+        private static readonly int[] NightHours = { 22, 23 };
 
         internal static void Tick()
         {
@@ -152,7 +152,7 @@ namespace SunHavenAccess.Info
             if (hour < 0) return;
 
             // Le jour a tourné : on réarme pour la nuit suivante.
-            if (hour > 2 && hour < 23)
+            if (hour >= 6 && hour < 22)
             {
                 _nightStage = -1;
                 return;
@@ -166,11 +166,11 @@ namespace SunHavenAccess.Info
                 _nightStage = i;
                 TolkSpeech.Speak(i == 0
                     ? Localization.Language.T(
-                        "Minuit passé. Vous vous évanouirez à deux heures.",
-                        "Past midnight. You will pass out at two.")
+                        "22 heures. Vous vous évanouirez à minuit : pensez à rentrer dormir.",
+                        "10 p.m. You will pass out at midnight: think about going to bed.")
                     : Localization.Language.T(
-                        "Une heure du matin. Il reste une heure avant l'évanouissement.",
-                        "One in the morning. One hour left before you pass out."), false);
+                        "23 heures. Plus qu’une heure avant l’évanouissement : rentrez dormir.",
+                        "11 p.m. One hour left before you pass out: go to bed."), false);
                 return;
             }
         }

@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using HarmonyLib;
 using UnityEngine;
 using Wish;
@@ -35,10 +36,28 @@ namespace SunHavenAccess.Testing
             catch { }
         }
 
-        internal static void Tick()
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+        private const int Minimize = 6;
+
+        /// <summary>
+        /// L'essai ne doit pas gêner qui utilise l'ordinateur : ni son, ni fenêtre au premier plan.
+        /// </summary>
+        internal static void StayOutOfTheWay()
         {
+            AudioListener.volume = 0f;
             // Le jeu se met en pause quand sa fenêtre perd le premier plan.
             Application.runInBackground = true;
+
+            IntPtr window = GetForegroundWindow();
+            GetWindowThreadProcessId(window, out uint owner);
+            if (owner == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) ShowWindow(window, Minimize);
+        }
+
+        internal static void Tick()
+        {
+            StayOutOfTheWay();
 
             string file = Path.Combine(Folder, "cmd.txt");
             if (File.Exists(file))
@@ -81,16 +100,109 @@ namespace SunHavenAccess.Testing
                 case "quit": Application.Quit(); break;
                 case "menu": Menu(); break;
                 case "pick": Pick(int.Parse(arg)); break;
-                case "place": Place(int.Parse(arg)); break;
+                case "place": Place(arg.Split(' ')); break;
                 case "press": Press(arg == "secondary"); break;
+                case "key": Key(arg); break;
+                case "goto": GoTo(arg.Split(' ')); break;
+                case "find": Find(arg); break;
+                case "interact": Interact(arg); break;
+                case "focus": Focus(); break;
+                case "dump": Dump(); break;
                 default: Log("commande inconnue"); break;
             }
         }
 
-        /// <summary>Pose un décor (un coffre : 10110) une case au-dessus du joueur.</summary>
-        private static void Place(int id)
+        private static float Number(string text) =>
+            float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+
+        private static readonly HashSet<KeyCode> _down = new HashSet<KeyCode>();
+        private static int _keyFrame = -1;
+
+        internal static bool Simulated(KeyCode key) => Time.frameCount == _keyFrame && _down.Contains(key);
+
+        /// <summary>« key F1 », « key Ctrl+N » : appuie pour le mod à l'image suivante.</summary>
+        private static void Key(string arg)
         {
-            Vector3 at = Player.Instance.transform.position + new Vector3(0f, 1.5f, 0f);
+            _down.Clear();
+            foreach (string part in arg.Split('+'))
+            {
+                _down.Add(part == "Ctrl" ? KeyCode.LeftControl
+                    : part == "Shift" ? KeyCode.LeftShift
+                    : (KeyCode)Enum.Parse(typeof(KeyCode), part));
+            }
+            _keyFrame = Time.frameCount + 1;
+
+            // HotkeyManager ne regarde les touches que si « une touche quelconque » est enfoncée.
+            AccessTools.Field(typeof(Input.HotkeyManager), "_anyKeyAtAll").SetValue(null, true);
+            AccessTools.Field(typeof(Input.HotkeyManager), "_anyKeyAtAllFrame").SetValue(null, _keyFrame);
+            _waitUntil = Time.unscaledTime + 0.6f;
+        }
+
+        private static void GoTo(string[] parts) =>
+            SingletonBehaviour<ScenePortalManager>.Instance.ChangeScene(
+                new Vector2(Number(parts[1]), Number(parts[2])), parts[0]);
+
+        private static MonoBehaviour[] OfType(string type) =>
+            UnityEngine.Object.FindObjectsOfType<MonoBehaviour>()
+                .Where(m => m.GetType().Name == type)
+                .OrderBy(m => Vector3.Distance(m.transform.position, Player.Instance.transform.position))
+                .ToArray();
+
+        private static void Find(string type)
+        {
+            foreach (MonoBehaviour m in OfType(type).Take(15))
+                Log($"  {m.name} en {m.transform.position}");
+        }
+
+        /// <summary>Se place sous l'objet le plus proche de ce type et l'utilise.</summary>
+        private static void Interact(string type)
+        {
+            MonoBehaviour target = OfType(type).FirstOrDefault();
+            if (target == null) { Log("introuvable"); return; }
+            Player.Instance.transform.position = target.transform.position + new Vector3(0f, -1.4f, 0f);
+            AccessTools.Method(target.GetType(), "Interact").Invoke(target, new object[] { 0 });
+        }
+
+        /// <summary>Textes et contrôles du panneau d'inventaire affiché, avec leur chemin.</summary>
+        private static void Dump()
+        {
+            var panels = (List<Transform>)AccessTools.Field(typeof(PlayerInventory), "_panels")
+                .GetValue(Player.Instance.PlayerInventory);
+            for (int i = 0; i < panels.Count; i++)
+            {
+                if (!panels[i].gameObject.activeInHierarchy) continue;
+                Log($"panneau {i} : {panels[i].name}");
+                foreach (Transform node in panels[i].GetComponentsInChildren<Transform>(false))
+                {
+                    var text = node.GetComponent<TMPro.TextMeshProUGUI>();
+                    var control = node.GetComponent<UnityEngine.UI.Selectable>();
+                    bool value = control is UnityEngine.UI.Toggle || control is UnityEngine.UI.Slider
+                                 || control is TMPro.TMP_Dropdown || control is UnityEngine.UI.Dropdown;
+                    if (text == null && !value) continue;
+
+                    string path = node.name;
+                    for (Transform up = node.parent; up != null && up != panels[i]; up = up.parent)
+                        path = up.name + "/" + path;
+                    Log($"  {(value ? control.GetType().Name : "texte")} {path}"
+                        + $" ({node.position.x:F0},{node.position.y:F0}) {text?.text}");
+                }
+            }
+        }
+
+        private static void Focus()
+        {
+            var system = UnityEngine.EventSystems.EventSystem.current;
+            GameObject selected = system != null ? system.currentSelectedGameObject : null;
+            Log("sélection : " + (selected != null ? selected.name : "aucune"));
+        }
+
+        /// <summary>Pose un décor (un coffre : 10110) à côté du joueur, décalage en unités monde.</summary>
+        private static void Place(string[] parts)
+        {
+            int id = int.Parse(parts[0]);
+            float dx = parts.Length > 2 ? Number(parts[1]) : 0f;
+            float dy = parts.Length > 2 ? Number(parts[2]) : 1.5f;
+            Vector3 at = Player.Instance.transform.position + new Vector3(dx, dy, 0f);
             var subTile = new Vector3Int(Mathf.RoundToInt(at.x * 6f), Mathf.RoundToInt(at.y / 1.4142135f * 6f), 0);
             SingletonBehaviour<GameManager>.Instance.SetDecorationSubTile(subTile, id, new byte[0],
                 sendPlaceEvent: true, saveDecoration: false, animation: false,
@@ -208,6 +320,32 @@ namespace SunHavenAccess.Testing
             if (target == null) { Log("emplacement introuvable"); return; }
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(target);
             Log("sélection " + target.name);
+        }
+    }
+
+    /// <summary>Fait croire au mod qu'une touche vient d'être enfoncée, le temps d'une image.</summary>
+    /// <summary>
+    /// Le jeu se remet en pause après chaque chargement quand l'option « arrière-plan » est
+    /// décochée : fenêtre réduite, l'essai s'arrêtait là.
+    /// </summary>
+    [HarmonyPatch(typeof(Wish.Settings), nameof(Wish.Settings.RunInBackground), MethodType.Getter)]
+    internal static class KeepRunningPatch
+    {
+        private static void Postfix(ref bool __result) => __result = true;
+    }
+
+    [HarmonyPatch]
+    internal static class SimulatedKeyPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods() => new MethodBase[]
+        {
+            AccessTools.Method(typeof(UnityEngine.Input), "GetKeyDown", new[] { typeof(KeyCode) }),
+            AccessTools.Method(typeof(UnityEngine.Input), "GetKey", new[] { typeof(KeyCode) }),
+        };
+
+        private static void Postfix(KeyCode key, ref bool __result)
+        {
+            if (TestHarness.Simulated(key)) __result = true;
         }
     }
 

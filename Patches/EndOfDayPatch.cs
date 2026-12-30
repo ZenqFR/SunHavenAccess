@@ -66,13 +66,22 @@ namespace SunHavenAccess.Patches
                 parts.Add($"{value} {label}");
             }
 
-            TolkSpeech.Speak(parts.Count == 0
+            string summary = parts.Count == 0
                 ? Localization.Language.T(
                     "Fin de journée. Rien gagné aujourd'hui.",
                     "End of day. Nothing earned today.")
                 : Localization.Language.T(
                     $"Fin de journée. {string.Join(", ", parts.ToArray())}.",
-                    $"End of day. {string.Join(", ", parts.ToArray())}."), true);
+                    $"End of day. {string.Join(", ", parts.ToArray())}.");
+
+            // L'écran attend une touche, et ne le dit qu'à l'écrit (« Appuyez sur E pour continuer »).
+            string prompt = Read(screen, "continueText");
+            if (!string.IsNullOrWhiteSpace(prompt)) summary += " " + prompt + ".";
+
+            // L'écran sélectionne aussitôt ses icônes : leurs infobulles coupaient le bilan.
+            Menus.FocusReader.Mute(2f);
+            Menus.TooltipReader.Mute(2f);
+            TolkSpeech.Speak(summary, true);
         }
 
         private static string Read(EndOfDayScreen screen, string fieldName)

@@ -24,7 +24,9 @@ namespace SunHavenAccess.Info
 
         public static void AnnounceThisSeason()
         {
-            CalendarUI calendar = UnityEngine.Object.FindObjectOfType<CalendarUI>();
+            // Panneau fermé compris : ses données sont là, et il n'est presque jamais affiché —
+            // la touche répondait « pas disponible » à chaque fois.
+            CalendarUI calendar = UnityEngine.Object.FindObjectOfType<CalendarUI>(true);
             DayCycle dayCycle = DayCycle.Instance;
             if (calendar == null || dayCycle == null)
             {

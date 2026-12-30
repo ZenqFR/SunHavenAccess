@@ -72,7 +72,8 @@ namespace SunHavenAccess.Cursor
             // case courante serait annoncée d'un coup à la fermeture du menu, comme si l'on venait
             // d'y arriver. Signalé en jeu : la liste des relations était suivie, à chaque flèche,
             // d'une description du terrain mise en file derrière l'entrée qu'on voulait entendre.
-            if (Menus.VoiceMenus.AnyOpen)
+            // Inventaire ou coffre ouvert : même règle, on ne marche pas et le terrain n'apprend rien.
+            if (Menus.VoiceMenus.AnyOpen || UIHandler.InventoryOpen)
             {
                 _lastTile = tile;
                 _lastDir = dir;

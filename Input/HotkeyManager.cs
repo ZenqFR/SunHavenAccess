@@ -41,6 +41,7 @@ namespace SunHavenAccess.Input
             }
             if (ShortcutsMenu.IsOpen)
             {
+                SuppressNativeNavigation(true); // les flèches ne doivent pas aussi bouger le jeu dessous
                 ShortcutsMenu.Tick();
                 return;
             }
@@ -273,6 +274,31 @@ namespace SunHavenAccess.Input
             // convention que stardew-access : Page seule = élément, Ctrl+Page = catégorie,
             // Origine seule = info sur l'élément sélectionné, Ctrl+Origine = s'y rendre à pied
             // automatiquement, Fin = nombre trouvé.
+            // Pas dans un menu : Origine et Fin y déclenchaient le scanner du monde, et Ctrl+Origine
+            // lançait la marche automatique inventaire ouvert.
+            if (!directionalNav) HandleScanner(ctrl);
+
+            // Échap annule un cheminement automatique en cours, où qu'on soit (ne fait rien si
+            // aucun cheminement n'est en cours, donc n'interfère pas avec les autres usages
+            // d'Échap ailleurs dans le jeu).
+            // Un trajet multi-zones s'annule EN ENTIER, pas étape par étape. Annuler le seul
+            // cheminement en cours n'aurait rien réglé : le trajet aurait constaté l'arrêt et
+            // relancé la marche vers la même porte, donnant l'impression d'un Échap ignoré.
+            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && (PathingController.IsPathing || Journey.InProgress))
+            {
+                bool wasTravelling = Journey.InProgress;
+                Journey.Stop();
+                PathingController.Cancel();
+
+                if (wasTravelling && !PathingController.IsPathing)
+                {
+                    TolkSpeech.Speak(Language.T("Trajet annulé.", "Journey cancelled."), true);
+                }
+            }
+        }
+
+        private static void HandleScanner(bool ctrl)
+        {
             if (Pressed(ModConfig.ScannerPageUp.Value))
             {
                 if (ctrl) Scanner.PreviousCategory(); else Scanner.PreviousItem();
@@ -298,24 +324,6 @@ namespace SunHavenAccess.Input
             if (Pressed(ModConfig.ScannerCount.Value))
             {
                 if (ctrl) Scanner.ToggleSort(); else Scanner.AnnounceCount();
-            }
-
-            // Échap annule un cheminement automatique en cours, où qu'on soit (ne fait rien si
-            // aucun cheminement n'est en cours, donc n'interfère pas avec les autres usages
-            // d'Échap ailleurs dans le jeu).
-            // Un trajet multi-zones s'annule EN ENTIER, pas étape par étape. Annuler le seul
-            // cheminement en cours n'aurait rien réglé : le trajet aurait constaté l'arrêt et
-            // relancé la marche vers la même porte, donnant l'impression d'un Échap ignoré.
-            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && (PathingController.IsPathing || Journey.InProgress))
-            {
-                bool wasTravelling = Journey.InProgress;
-                Journey.Stop();
-                PathingController.Cancel();
-
-                if (wasTravelling && !PathingController.IsPathing)
-                {
-                    TolkSpeech.Speak(Language.T("Trajet annulé.", "Journey cancelled."), true);
-                }
             }
         }
 

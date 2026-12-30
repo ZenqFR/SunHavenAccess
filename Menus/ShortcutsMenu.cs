@@ -30,9 +30,9 @@ namespace SunHavenAccess.Menus
                 TolkSpeech.Speak(Localization.Language.T(
                     "Menu des raccourcis ouvert. Utilisez les touches de navigation de menu pour " +
                     "parcourir la liste, la touche de validation pour changer une touche, et " +
-                    "rouvrez ce menu pour le fermer.",
+                    "Échap pour fermer.",
                     "Shortcuts menu open. Use the menu navigation keys to browse the list, the " +
-                    "confirm key to change a key, and reopen this menu to close it."), true);
+                    "confirm key to change a key, and Escape to close."), true);
                 AnnounceCurrent();
             }
             else
@@ -56,7 +56,9 @@ namespace SunHavenAccess.Menus
                 return;
             }
 
-            if (UnityEngine.Input.GetKeyDown(ModConfig.MenuPrevious.Value) || UnityEngine.Input.GetKeyDown(KeyCode.LeftArrow)) MovePrevious();
+            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape)) { Toggle(); return; } // comme toutes les listes
+
+            if (UnityEngine.Input.GetKeyDown(ModConfig.MenuPrevious.Value) ||UnityEngine.Input.GetKeyDown(KeyCode.LeftArrow)) MovePrevious();
             else if (UnityEngine.Input.GetKeyDown(ModConfig.MenuNext.Value) || UnityEngine.Input.GetKeyDown(KeyCode.RightArrow)) MoveNext();
             else if (UnityEngine.Input.GetKeyDown(ModConfig.MenuActivate.Value)) BeginRebind();
         }

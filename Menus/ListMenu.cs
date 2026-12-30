@@ -252,7 +252,9 @@ namespace SunHavenAccess.Menus
         {
             if (_onAdjust == null || _index < 0 || _index >= _entries.Count) return;
 
+            List<string> before = _entries;
             string updated = _onAdjust(_index, direction);
+            if (_entries != before) return; // le réglage a ouvert une autre liste, qui parle déjà
             if (string.IsNullOrWhiteSpace(updated)) { UiSound.EdgeBump(); return; }
 
             _entries[_index] = updated;

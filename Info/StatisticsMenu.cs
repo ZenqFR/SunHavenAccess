@@ -10,14 +10,13 @@ namespace SunHavenAccess.Info
     /// <summary>
     /// L'onglet Statistiques en liste.
     ///
-    /// C'est le seul panneau du menu principal qui n'a aucune donnée exploitable derrière lui :
-    /// il ne contient que du texte mis en page — des intitulés à gauche, des valeurs à droite,
-    /// appariés par leur position et rien d'autre. Il n'existe pas de « liste de statistiques »
-    /// dans le code du jeu à laquelle se raccrocher.
+    /// Le panneau range chaque statistique dans un bloc portant son intitulé (`StatNameTMP`) et
+    /// sa valeur (`StatAmountTMP`), sous quatre titres. On les lit par ce lien, et non par leur
+    /// position : réunir les textes de même hauteur mélangeait les deux colonnes et ramassait en
+    /// plus tout l'affichage de la partie derrière le menu.
     ///
-    /// On lit donc ce qui est affiché, mais on le présente comme une liste plutôt qu'en suivant
-    /// la mise en page. Les lignes voisines en hauteur sont réunies : c'est ainsi qu'un intitulé
-    /// retrouve sa valeur, sans avoir à supposer quoi que ce soit de la structure du panneau.
+    /// Un sous-onglet sans ce découpage (Nourriture) retombe sur la lecture ligne à ligne, limitée
+    /// au panneau.
     /// </summary>
     public static class StatisticsMenu
     {
@@ -30,14 +29,43 @@ namespace SunHavenAccess.Info
 
         public static void Open()
         {
-            List<TMPro.TextMeshProUGUI> texts = VisibleTexts();
+            Transform panel = MajorPanel.Named("Stats");
+            List<TMPro.TextMeshProUGUI> texts = panel == null
+                ? new List<TMPro.TextMeshProUGUI>()
+                : panel.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false)
+                    .Where(t => !string.IsNullOrWhiteSpace(t.text)
+                                && t.name != "StatsTitleTMP"
+                                && t.GetComponentInParent<UnityEngine.UI.Button>() == null)
+                    .ToList();
             if (texts.Count == 0)
             {
                 TolkSpeech.Speak("Aucune statistique à afficher.", true);
                 return;
             }
 
-            ListMenu.Open("Statistiques", BuildRows(texts));
+            List<string> paired = Paired(texts);
+            ListMenu.Open("Statistiques", paired.Count > 0 ? paired : BuildRows(texts));
+        }
+
+        /// <summary>« PV : 30 », précédées du titre de leur rubrique, dans l'ordre du panneau.</summary>
+        private static List<string> Paired(List<TMPro.TextMeshProUGUI> texts)
+        {
+            var rows = new List<string>();
+            foreach (TMPro.TextMeshProUGUI text in texts)
+            {
+                if (text.name == "TitleTMP")
+                {
+                    rows.Add(TextUtil.Clean(text.text));
+                }
+                else if (text.name == "StatNameTMP")
+                {
+                    var amount = text.transform.parent.Find("StatAmountTMP")?.GetComponent<TMPro.TextMeshProUGUI>();
+                    rows.Add(Localization.Language.Pair(TextUtil.Clean(text.text), TextUtil.Clean(amount?.text)));
+                }
+            }
+            return rows.Any(r => r != null) && texts.Any(t => t.name == "StatNameTMP")
+                ? rows.Where(r => !string.IsNullOrWhiteSpace(r)).ToList()
+                : new List<string>();
         }
 
         /// <summary>
@@ -76,25 +104,5 @@ namespace SunHavenAccess.Info
                 .OrderBy(t => t.transform.position.x)
                 .Select(t => TextUtil.Clean(t.text))
                 .Where(s => !string.IsNullOrWhiteSpace(s)));
-
-        /// <summary>
-        /// Les textes réellement à l'écran. Le filtre de présence est indispensable : le jeu garde
-        /// les panneaux des autres onglets actifs et opaques, rangés hors champ, et sans lui on
-        /// ramasserait leurs textes en plus des statistiques.
-        /// </summary>
-        private static List<TMPro.TextMeshProUGUI> VisibleTexts()
-        {
-            try
-            {
-                return Object.FindObjectsOfType<TMPro.TextMeshProUGUI>()
-                    .Where(t => t != null
-                                && t.gameObject.activeInHierarchy
-                                && !string.IsNullOrWhiteSpace(t.text)
-                                && t.text.Trim().Length > 1
-                                && MenuNavigator.IsOnScreen(t))
-                    .ToList();
-            }
-            catch { return new List<TMPro.TextMeshProUGUI>(); }
-        }
     }
 }

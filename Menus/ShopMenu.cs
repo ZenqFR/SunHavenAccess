@@ -36,6 +36,7 @@ namespace SunHavenAccess.Menus
         /// <summary>Instant limite d'attente des articles ; zéro quand on n'attend rien.</summary>
         private static float _waitUntil;
         private static float _nextPoll;
+        private static int _lastCount;
 
         [HarmonyPatch(typeof(ShopUI), nameof(ShopUI.OpenUI))]
         public static class OpenPatch
@@ -44,6 +45,7 @@ namespace SunHavenAccess.Menus
                 PatchGuard.Run("BoutiqueOuverte", () =>
                 {
                     _openUi = __instance;
+                    _lastCount = 0;
                     _waitUntil = Time.unscaledTime + 4f;
                 });
         }
@@ -93,7 +95,10 @@ namespace SunHavenAccess.Menus
             // liste entre les deux donnait douze entrées affichant toutes le texte par défaut du
             // modèle — « comme si c'était un seul item », signalé en jeu. Un objet encore vide a un
             // identifiant nul : on repasse tant qu'il en reste, dans la limite de l'attente.
-            if (items.Any(i => IdOf(i) == 0)) return;
+            // Les articles arrivent un à un : on attend aussi que leur nombre ne bouge plus.
+            bool growing = items.Count != _lastCount;
+            _lastCount = items.Count;
+            if (growing || items.Any(i => IdOf(i) == 0)) return;
 
             _waitUntil = 0f;
             Open(items);
@@ -120,20 +125,24 @@ namespace SunHavenAccess.Menus
         {
             try
             {
-                // La boutique OUVERTE, pas la première trouvée : une zone peut en contenir plusieurs,
-                // et lire la mauvaise donnerait le stock d'un autre comptoir.
-                Shop shop = _openUi != null ? _openUi.GetComponentInParent<Shop>() : null;
-                shop ??= Object.FindObjectOfType<Shop>();
-                if (shop == null) return new List<BuyableItem>();
+                if (_openUi == null) return new List<BuyableItem>();
 
                 _panelField ??= typeof(Shop).GetField("_shopPanel",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
-                if (_panelField?.GetValue(shop) is not Transform panel) return new List<BuyableItem>();
-
-                return panel.GetComponentsInChildren<BuyableItem>(includeInactive: false)
-                    .Where(b => b != null)
-                    .ToList();
+                // LE COMPTOIR DONT L'ÉTAGÈRE EST DANS CET ÉCRAN. À l'ouverture, le jeu sort
+                // l'écran de boutique de sous son commerçant pour le poser sur l'interface :
+                // « le parent de l'écran » ne menait donc à rien, et le repli prenait le premier
+                // commerçant venu, dont les étagères ne sont jamais remplies — douze lignes
+                // portant toutes le nom du modèle, signalé en jeu.
+                foreach (Shop shop in Object.FindObjectsOfType<Shop>())
+                {
+                    if (_panelField?.GetValue(shop) is Transform panel && panel.IsChildOf(_openUi.transform))
+                        return panel.GetComponentsInChildren<BuyableItem>(includeInactive: false)
+                            .Where(b => b != null)
+                            .ToList();
+                }
+                return new List<BuyableItem>();
             }
             catch { return new List<BuyableItem>(); }
         }
@@ -148,9 +157,6 @@ namespace SunHavenAccess.Menus
                 .Where(t => !string.IsNullOrWhiteSpace(t))
                 .GroupBy(t => t).Any(g => g.Count() > 1);
 
-            foreach (BuyableItem item in items)
-                Plugin.Log?.LogInfo($"Boutique : ligne id={IdOf(item)} texte=\"{TextUtil.Clean(item.itemNameTMP?.text)}\" "
-                    + $"base=\"{ItemNames.Get(IdOf(item))}\"");
 
             var entries = items.Select(Describe).ToList();
 
@@ -413,8 +419,8 @@ namespace SunHavenAccess.Menus
             // dès qu'une condition manque, et annoncer vingt quand cinq sont passés serait un
             // mensonge qu'on ne découvrirait qu'en comptant son sac.
             TolkSpeech.Speak(done == amount
-                ? Localization.Language.T($"{done} {name} acheté{(done > 1 ? "s" : "")}{total}. {Purse()}",
-                                          $"{done} {name} bought{total}. {Purse()}")
+                ? Localization.Language.T($"Acheté : {done} × {name}{total}. {Purse()}",
+                                          $"Bought: {done} × {name}{total}. {Purse()}")
                 : Localization.Language.T($"{done} {name} sur {amount}{total} : la boutique s'est arrêtée là. {Purse()}",
                                           $"{done} {name} out of {amount}{total}: the shop stopped there. {Purse()}"), true);
         }
