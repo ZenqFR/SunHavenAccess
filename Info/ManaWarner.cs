@@ -51,10 +51,21 @@ namespace SunHavenAccess.Info
         /// </summary>
         private const float Hysteresis = 0.03f;
 
+        /// <summary>
+        /// Délai après l'apparition du joueur. Au chargement, sa jauge vaut zéro un instant avant
+        /// d'être remplie : « plus de mana » s'annonçait à chaque ouverture de partie, barre pleine.
+        /// </summary>
+        private const float LoadGrace = 5f;
+
+        private static float _readyAt = -1f;
+
         public static void Tick()
         {
             Player player = Player.Instance;
-            if (player == null) { _lastCrossed = -1; return; }
+            if (player == null) { _lastCrossed = -1; _readyAt = -1f; return; }
+
+            if (_readyAt < 0f) _readyAt = Time.unscaledTime + LoadGrace;
+            if (Time.unscaledTime < _readyAt) return;
 
             float fraction;
             try { fraction = player.ManaPercentage; }

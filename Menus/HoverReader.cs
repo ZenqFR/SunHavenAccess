@@ -32,8 +32,22 @@ namespace SunHavenAccess.Menus
         private const float DebounceSeconds = 0.12f;
         private const float ClickSuppressSeconds = 0.15f;
 
+        /// <summary>
+        /// Un survol n'est lu que si la SOURIS a bougé. Les menus s'animent : leurs boutons
+        /// défilent sous un curseur immobile, et le mod lisait chacun au passage — une rafale au
+        /// lancement du jeu, publicités comprises.
+        /// </summary>
+        private const float MovedSeconds = 0.5f;
+
+        private static Vector3? _lastMouse;
+        private static float _movedAt = float.NegativeInfinity;
+
         public static void Tick()
         {
+            Vector3 mouse = UnityEngine.Input.mousePosition;
+            if (_lastMouse.HasValue && (mouse - _lastMouse.Value).sqrMagnitude > 4f) _movedAt = Time.unscaledTime;
+            _lastMouse = mouse;
+
             // Idem : rien ne doit se superposer à une liste vocale ouverte.
             if (VoiceMenus.AnyOpen) return;
 
@@ -65,6 +79,7 @@ namespace SunHavenAccess.Menus
             if (go == _lastAnnounced) return;
             _lastAnnounced = go;
             if (go == null) return;
+            if (Time.unscaledTime - _movedAt > MovedSeconds) return;
 
             string text = UiTextExtractor.ExtractAll(go);
             if (!string.IsNullOrWhiteSpace(text))

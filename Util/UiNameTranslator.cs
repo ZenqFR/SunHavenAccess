@@ -29,7 +29,7 @@ namespace SunHavenAccess.Util
             ["grass"] = "Herbe", ["dirt"] = "Terre", ["soil"] = "Terre",
             ["farmland"] = "Terre labourée", ["tilled"] = "Labourée", ["watered"] = "Arrosée",
             ["sand"] = "Sable", ["stone"] = "Pierre", ["rock"] = "Roche",
-            ["gravel"] = "Gravier", ["mud"] = "Boue", ["ash"] = "Cendre",
+            ["gravel"] = "Gravier", ["mud"] = "Boue", ["ash"] = "Cendre", ["water"] = "Eau",
             ["moss"] = "Mousse", ["mossy"] = "Moussu",
             ["wood"] = "Bois", ["wooden"] = "En bois", ["plank"] = "Planche", ["planks"] = "Planches",
             ["floor"] = "Plancher", ["flooring"] = "Plancher", ["carpet"] = "Tapis", ["rug"] = "Tapis",

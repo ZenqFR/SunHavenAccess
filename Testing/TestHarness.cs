@@ -20,13 +20,17 @@ namespace SunHavenAccess.Testing
         private static readonly Queue<string> _queue = new Queue<string>();
         private static float _waitUntil;
 
+        /// <summary>Le module en cours d'exécution, pour savoir qui a parlé.</summary>
+        internal static string Module;
+
         internal static void Log(string line)
         {
             try
             {
                 Directory.CreateDirectory(Folder);
                 File.AppendAllText(Path.Combine(Folder, "log.txt"),
-                    $"{Time.realtimeSinceStartup,8:F1}  {line.Replace("\n", " ")}\n");
+                    $"{Time.realtimeSinceStartup,8:F1}  {line.Replace("\n", " ")}"
+                    + (Module != null && Module != "TestHarness" ? $"  [{Module}]\n" : "\n"));
             }
             catch { }
         }
@@ -75,8 +79,50 @@ namespace SunHavenAccess.Testing
                 case "select": Select(arg); break;
                 case "chat": QFSW.QC.QuantumConsole.Instance.LogPlayerText(arg); break;
                 case "quit": Application.Quit(); break;
+                case "menu": Menu(); break;
+                case "pick": Pick(int.Parse(arg)); break;
+                case "place": Place(int.Parse(arg)); break;
+                case "press": Press(arg == "secondary"); break;
                 default: Log("commande inconnue"); break;
             }
+        }
+
+        /// <summary>Pose un décor (un coffre : 10110) une case au-dessus du joueur.</summary>
+        private static void Place(int id)
+        {
+            Vector3 at = Player.Instance.transform.position + new Vector3(0f, 1.5f, 0f);
+            var subTile = new Vector3Int(Mathf.RoundToInt(at.x * 6f), Mathf.RoundToInt(at.y / 1.4142135f * 6f), 0);
+            SingletonBehaviour<GameManager>.Instance.SetDecorationSubTile(subTile, id, new byte[0],
+                sendPlaceEvent: true, saveDecoration: false, animation: false,
+                onDecorationPlaced: decoration =>
+                {
+                    if (decoration != null) decoration.OnPlaced();
+                    Log(decoration != null ? "posé : " + decoration.name : "pose refusée");
+                });
+        }
+
+        /// <summary>Ce que fait Entrée (ou Maj/Ctrl+Entrée) sur l'emplacement sélectionné.</summary>
+        private static void Press(bool secondary)
+        {
+            GameObject selected = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+            Log("= " + Info.ItemActions.TryActivate(selected, secondary));
+        }
+
+        private static object ListField(string name) =>
+            AccessTools.Field(typeof(Menus.ListMenu), name).GetValue(null);
+
+        private static void Menu()
+        {
+            if (!Menus.ListMenu.IsOpen) { Log("aucune liste"); return; }
+            var entries = (List<string>)ListField("_entries");
+            Log($"liste « {ListField("_title")} » ({Menus.ListMenu.Owner})");
+            for (int i = 0; i < entries.Count; i++) Log($"  [{i}] {entries[i]}");
+        }
+
+        private static void Pick(int index)
+        {
+            AccessTools.Field(typeof(Menus.ListMenu), "_index").SetValue(null, index);
+            AccessTools.Method(typeof(Menus.ListMenu), "Activate").Invoke(null, null);
         }
 
         private static void Load(string backup, bool host)

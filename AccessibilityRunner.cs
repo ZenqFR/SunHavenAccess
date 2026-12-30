@@ -111,7 +111,13 @@ namespace SunHavenAccess
 
             try
             {
+#if TESTHARNESS
+                Testing.TestHarness.Module = Modules[index].Name;
                 Modules[index].Tick();
+                Testing.TestHarness.Module = null;
+#else
+                Modules[index].Tick();
+#endif
             }
             catch (Exception e)
             {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using Mirror;
 using Steamworks;
@@ -37,7 +38,7 @@ namespace SunHavenAccess.Menus
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + 1f;
 
-            if (!SteamManager.Initialized) return;
+            if (!SteamReady) return;
             _inviteReceived ??= Callback<LobbyInvite_t>.Create(OnInvite);
 
             bool hosting = Hosting && Player.Instance != null;
@@ -48,6 +49,23 @@ namespace SunHavenAccess.Menus
                     $"Co-op game open. {StatusKey} to invite a friend."), false);
             }
             _wasHosting = hosting;
+        }
+
+        private static readonly FieldInfo SteamInstance = AccessTools.Field(typeof(SteamManager), "s_instance");
+
+        /// <summary>
+        /// Steam est-il prêt ? `SteamManager.Initialized` ne se contente pas de répondre : sans
+        /// gestionnaire, il en CRÉE un et l'accroche à « SharedManager ». Appelé dès les premières
+        /// images, il initialisait Steam à la place du jeu puis plantait, l'accroche n'existant pas
+        /// encore. On ne le consulte donc que lorsqu'il ne peut plus rien casser.
+        /// </summary>
+        internal static bool SteamReady
+        {
+            get
+            {
+                bool exists = SteamInstance?.GetValue(null) is SteamManager manager && manager != null;
+                return (exists || GameObject.Find("SharedManager") != null) && SteamManager.Initialized;
+            }
         }
 
         private static string StatusKey =>
@@ -139,7 +157,7 @@ namespace SunHavenAccess.Menus
         /// <summary>Où sont les autres, et — pour l'hôte — inviter des amis.</summary>
         internal static void OpenStatus()
         {
-            if (!Party.Active || !SteamManager.Initialized)
+            if (!Party.Active || !SteamReady)
             {
                 PartyAnnouncer.AnnounceStatus();
                 return;
@@ -303,7 +321,7 @@ namespace SunHavenAccess.Menus
     {
         private static bool Prefix()
         {
-            if (!SteamManager.Initialized) return true;
+            if (!CoopMenu.SteamReady) return true;
             GameManager.Host = false;
             PatchGuard.Run("CoopJoin", CoopMenu.OpenJoin);
             return false;
@@ -316,7 +334,7 @@ namespace SunHavenAccess.Menus
     {
         private static bool Prefix()
         {
-            if (!SteamManager.Initialized || SteamLobby.selectedLobby != CSteamID.Nil) return true;
+            if (!CoopMenu.SteamReady || SteamLobby.selectedLobby != CSteamID.Nil) return true;
             PatchGuard.Run("CoopJoin", CoopMenu.OpenJoin);
             return false;
         }
