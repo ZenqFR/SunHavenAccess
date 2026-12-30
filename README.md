@@ -189,10 +189,25 @@ Couvre le nom du personnage, le champ de tri de l'artisanat et le tchat, sans co
 <details>
 <summary><strong>Coffres et rangement manuel</strong></summary>
 
+- **Ouverture et fermeture** annoncées : nom du coffre, contenu, places libres.
+- **Entrée** prend ou pose la pile, **Maj+Entrée** l'envoie de l'autre côté, **Ctrl+Entrée** prend un seul objet ; le résultat est dit à chaque fois.
+- **'** trie le coffre quand on est dedans, **\\** en relit le contenu, **=** y vide ce qu'il contient déjà.
 - Les emplacements d'un coffre ouvert forment leur propre zone de navigation, avec les mêmes flèches et les mêmes bords que le reste.
 - **Ctrl+flèche** passe du coffre au sac à dos et inversement.
 - Les touches 1 à 0 sont volontairement inactives sur un emplacement de coffre : elles échangeraient deux cases **du coffre** au lieu d'envoyer l'objet vers la barre d'action.
 
+</details>
+
+<details>
+<summary><strong>Jouer à plusieurs</strong></summary>
+
+- **Héberger et inviter** : l'ouverture de la partie est annoncée ; **Ctrl+N** ouvre le menu Coopération, d'où l'on invite un ami Steam.
+- **Rejoindre** : la fenêtre d'amis Steam, illisible au lecteur d'écran, est remplacée par une liste vocale des parties d'amis. Les invitations reçues sont annoncées.
+- **Partenaires** : arrivées et départs sous le nom du personnage, position (**Ctrl+N** : distance et direction, ou nom de la zone), qui veut dormir et combien sont au lit, appel à un combat de boss ou à l'arène avec « Rejoindre » ou « Refuser ».
+- **Tchat** : ouverture annoncée, frappe lue, touches du mod suspendues, messages lus une seule fois avec leur auteur.
+- Le mod n'envoie rien de plus sur le réseau : les partenaires n'ont rien à installer.
+
+*Développé mais pas encore essayé à deux joueurs.*
 </details>
 
 <details>
@@ -384,7 +399,9 @@ Chaque touche peut être changée directement dans `BepInEx/config/com.kleitz.su
 | Pavé multiplier | Curseur libre : recentrer sur soi |
 | Flèches (curseur libre actif, hors menu) | Déplacer le curseur d'une case |
 | Entrée | Valider (clic gauche) *(exige d'avoir déjà sélectionné un élément aux flèches)* |
-| Ctrl + Entrée | Action secondaire (clic droit) |
+| Ctrl + Entrée | Action secondaire (clic droit) ; sur un objet, en prendre un ou l'utiliser |
+| Maj + Entrée (coffre ouvert) | Envoyer la pile du sac au coffre, ou l'inverse |
+| Ctrl + N | En coopération : où sont les autres, inviter un ami |
 | Ctrl + Tab / Ctrl + Maj + Tab | Changer d'onglet directement dans le menu principal (Sac à dos, Arbre de compétences, Relations, Quêtes, Carte, Statistiques, Paramètres) |
 | Ctrl + Flèche gauche / droite | Diminuer/augmenter un curseur (slider) sélectionné (ex. couleurs en création de personnage) |
 | Page haut / bas | Élément précédent/suivant du scanner |

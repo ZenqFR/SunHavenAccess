@@ -1,7 +1,9 @@
+using QFSW.QC;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using SunHavenAccess.Localization;
 using SunHavenAccess.Speech;
 using SunHavenAccess.Util;
 
@@ -9,71 +11,94 @@ namespace SunHavenAccess.Menus
 {
     /// <summary>
     /// Lecture des champs de saisie de texte. Sans ça, taper du texte se fait dans le SILENCE
-    /// TOTAL — ce qui bloquait purement et simplement la création de personnage : impossible de
-    /// savoir ce qu'on a tapé comme nom, ni même si la frappe était prise en compte.
+    /// TOTAL — ce qui bloquait la création de personnage : impossible de savoir ce qu'on a tapé.
     ///
-    /// Le champ du jeu est `TMPro.SunHavenInputField` — attention, il est dans le namespace
-    /// `TMPro` et NON `Wish` (c'est une copie modifiée de `TMP_InputField` embarquée dans
-    /// SunHaven.Core.dll). Tout ce qu'il faut est public : `text`, `isFocused`, `placeholder`,
-    /// `inputType`.
+    /// Deux familles de champs coexistent dans le jeu : `TMPro.SunHavenInputField` (copie modifiée
+    /// embarquée par le jeu : nom du personnage, recherche) et `TMP_InputField` (le tchat, les
+    /// réglages de partie coopérative). Elles n'ont aucun ancêtre commun utile, d'où les deux
+    /// chemins de <see cref="Focused"/>.
     ///
-    /// Sondage à chaque tick plutôt qu'abonnement à `onValueChanged` : c'est le même patron que
-    /// FocusReader/TooltipReader, et surtout les champs sont créés/détruits dynamiquement selon
-    /// l'écran — s'abonner supposerait de les découvrir au bon moment, alors que le sondage
-    /// fonctionne quel que soit le moment d'apparition.
-    ///
-    /// Couvre le nom du personnage, le champ de tri de l'artisanat et le tchat, sans code
-    /// spécifique à chacun.
+    /// Sondage à chaque tick plutôt qu'abonnement à `onValueChanged` : les champs sont créés et
+    /// détruits selon l'écran, le sondage fonctionne quel que soit le moment d'apparition.
     /// </summary>
     public static class TextInputReader
     {
-        private static SunHavenInputField _lastField;
+        private struct Field
+        {
+            public Component Component;
+            public string Text;
+            public Graphic Placeholder;
+            public bool Hidden;
+        }
+
+        private static Component _lastField;
         private static string _lastText = "";
 
         /// <summary>
         /// Un champ de saisie capte-t-il actuellement le clavier ? Utilisé par HotkeyManager pour
-        /// SUSPENDRE toutes les touches du mod pendant la frappe — sans ça, taper « p » dans le
-        /// nom de son personnage déclencherait l'annonce de position, « o » l'horloge, etc.
-        /// On combine notre propre détection et le signal du jeu (`UIHandler.IsInputFieldFocused`),
-        /// qui couvre aussi d'éventuels champs d'un autre type.
+        /// SUSPENDRE toutes les touches du mod pendant la frappe — sans ça, taper « p » déclencherait
+        /// l'annonce de position. Le signal du jeu (`UIHandler.IsInputFieldFocused`) ne connaît que
+        /// les anciens champs Unity : le tchat ouvert doit être testé à part.
         /// </summary>
         public static bool IsTyping()
         {
-            if (FocusedField() != null) return true;
+            if (Focused(out _)) return true;
+            if (ChatOpen()) return true;
             try { return Wish.UIHandler.IsInputFieldFocused(); }
             catch { return false; }
         }
 
+        private static bool ChatOpen()
+        {
+            try
+            {
+                QuantumConsole console = QuantumConsole.Instance;
+                return console != null && console.IsActive;
+            }
+            catch { return false; }
+        }
+
+        private static bool _chatWasOpen;
+
         public static void Tick()
         {
-            SunHavenInputField field = FocusedField();
+            // Le tchat s'ouvre sur une touche que rien ne confirme à l'oreille.
+            bool chat = ChatOpen();
+            if (chat != _chatWasOpen)
+            {
+                _chatWasOpen = chat;
+                TolkSpeech.Speak(chat
+                    ? Language.T("Tchat ouvert. Entrée pour envoyer, Échap pour fermer.", "Chat open. Enter to send, Escape to close.")
+                    : Language.T("Tchat fermé.", "Chat closed."), interrupt: false);
+            }
 
-            if (field == null)
+            if (!Focused(out Field field))
             {
                 _lastField = null;
                 _lastText = "";
                 return;
             }
 
-            string current = field.text ?? "";
+            string current = field.Text;
 
-            if (field != _lastField)
+            if (field.Component != _lastField)
             {
                 // Prise de focus : on annonce à quoi sert le champ et ce qu'il contient déjà.
-                _lastField = field;
+                _lastField = field.Component;
                 _lastText = current;
+                if (chat) return; // l'ouverture du tchat vient d'être dite
+
                 FocusReader.SuppressNextAnnouncement();
-                string label = DescribeField(field);
                 string content = string.IsNullOrEmpty(current)
-                    ? Localization.Language.T("vide", "empty")
-                    : Spoken(field, current);
-                TolkSpeech.Speak(Localization.Language.Pair(label, content) + ".", interrupt: true);
+                    ? Language.T("vide", "empty")
+                    : field.Hidden ? Language.T("masqué", "hidden") : current;
+                TolkSpeech.Speak(Language.Pair(Describe(field), content) + ".", interrupt: true);
                 return;
             }
 
             if (current == _lastText) return;
 
-            AnnounceDifference(field, _lastText, current);
+            AnnounceDifference(field.Hidden, _lastText, current);
             _lastText = current;
         }
 
@@ -81,81 +106,88 @@ namespace SunHavenAccess.Menus
         /// Écho de frappe : on annonce ce qui a CHANGÉ, pas tout le champ. Relire la chaîne
         /// entière à chaque lettre rendrait la saisie d'un nom insupportable.
         /// </summary>
-        private static void AnnounceDifference(SunHavenInputField field, string before, string after)
+        private static void AnnounceDifference(bool hidden, string before, string after)
         {
-            if (IsHidden(field))
+            if (hidden)
             {
                 // Champ masqué (mot de passe) : ne jamais prononcer le contenu à voix haute.
-                TolkSpeech.Speak(Localization.Language.T(after.Length > before.Length ? "étoile" : "supprimé", after.Length > before.Length ? "star" : "deleted"), interrupt: true);
+                TolkSpeech.Speak(after.Length > before.Length
+                    ? Language.T("étoile", "star")
+                    : Language.T("supprimé", "deleted"), interrupt: true);
                 return;
             }
 
             if (after.Length > before.Length && after.StartsWith(before))
             {
-                TolkSpeech.Speak(after.Substring(before.Length), interrupt: true);
+                string added = after.Substring(before.Length);
+                TolkSpeech.Speak(added == " " ? Language.T("espace", "space") : added, interrupt: true);
                 return;
             }
 
             if (after.Length < before.Length && before.StartsWith(after))
             {
                 string removed = before.Substring(after.Length);
-                TolkSpeech.Speak(Localization.Language.T($"supprimé {removed}", $"deleted {removed}"), interrupt: true);
+                TolkSpeech.Speak(Language.T($"supprimé {removed}", $"deleted {removed}"), interrupt: true);
                 return;
             }
 
             // Changement non trivial (collage, insertion au milieu, effacement total) : on relit
             // tout, c'est le seul moyen de rester juste.
-            TolkSpeech.Speak(string.IsNullOrEmpty(after) ? "vide" : Spoken(field, after), interrupt: true);
+            TolkSpeech.Speak(string.IsNullOrEmpty(after) ? Language.T("vide", "empty") : after, interrupt: true);
         }
 
         /// <summary>
-        /// Le champ réellement en train de recevoir la frappe. On part de la sélection Unity
-        /// (le jeu sélectionne le champ en l'activant) et on confirme avec `isFocused`, qui est
-        /// le vrai signal « ce champ capte le clavier ».
+        /// Le champ réellement en train de recevoir la frappe : on part de la sélection Unity (le
+        /// jeu sélectionne le champ en l'activant) et on confirme avec `isFocused`.
         /// </summary>
-        private static SunHavenInputField FocusedField()
+        private static bool Focused(out Field field)
         {
+            field = default;
             GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (selected == null || !selected.activeInHierarchy) return null;
+            if (selected == null || !selected.activeInHierarchy) return false;
 
-            SunHavenInputField field = selected.GetComponent<SunHavenInputField>()
-                ?? selected.GetComponentInParent<SunHavenInputField>();
+            SunHavenInputField own = selected.GetComponentInParent<SunHavenInputField>();
+            if (own != null && own.isFocused)
+            {
+                field = new Field
+                {
+                    Component = own,
+                    Text = own.text ?? "",
+                    Placeholder = own.placeholder,
+                    Hidden = own.inputType.ToString().Contains("Password")
+                };
+                return true;
+            }
 
-            return (field != null && field.isFocused) ? field : null;
+            TMP_InputField standard = selected.GetComponentInParent<TMP_InputField>();
+            if (standard != null && standard.isFocused)
+            {
+                field = new Field
+                {
+                    Component = standard,
+                    Text = standard.text ?? "",
+                    Placeholder = standard.placeholder,
+                    Hidden = standard.inputType == TMP_InputField.InputType.Password
+                };
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>
-        /// Libellé du champ. Le texte d'invite (placeholder) est ce qui décrit le mieux son rôle
-        /// ("Nom du personnage", "Rechercher"...) ; à défaut on reste générique plutôt que
-        /// d'annoncer un nom technique d'objet Unity.
+        /// Libellé du champ. Le texte d'invite est ce qui décrit le mieux son rôle ; à défaut on
+        /// reste générique plutôt que d'annoncer un nom technique d'objet Unity.
         /// </summary>
-        private static string DescribeField(SunHavenInputField field)
+        private static string Describe(Field field)
         {
-            try
+            string hint = field.Placeholder switch
             {
-                if (field.placeholder is TextMeshProUGUI tmp)
-                {
-                    string hint = TextUtil.Clean(tmp.text);
-                    if (!string.IsNullOrWhiteSpace(hint)) return hint;
-                }
-                if (field.placeholder is Text legacy)
-                {
-                    string hint = TextUtil.Clean(legacy.text);
-                    if (!string.IsNullOrWhiteSpace(hint)) return hint;
-                }
-            }
-            catch { /* structure inattendue : on retombe sur le libellé générique */ }
-
-            return Localization.Language.T("Champ de saisie", "Text field");
-        }
-
-        private static string Spoken(SunHavenInputField field, string text) =>
-            IsHidden(field) ? Localization.Language.T("masqué", "hidden") : text;
-
-        private static bool IsHidden(SunHavenInputField field)
-        {
-            try { return field.inputType.ToString().IndexOf("Password", System.StringComparison.OrdinalIgnoreCase) >= 0; }
-            catch { return false; }
+                TextMeshProUGUI tmp => TextUtil.Clean(tmp.text),
+                Text legacy => TextUtil.Clean(legacy.text),
+                _ => null
+            };
+            return string.IsNullOrWhiteSpace(hint) ? Language.T("Champ de saisie", "Text field") : hint;
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Reflection;
 using TMPro;
+using UnityEngine;
 using Wish;
 using SunHavenAccess.Speech;
 using SunHavenAccess.Util;
@@ -64,13 +65,38 @@ namespace SunHavenAccess.Menus
             // Le texte COMPLET est toujours mémorisé, même en mode bref : c'est lui que relit la
             // touche « description complète » (voir LastFullText), y compris après la fermeture
             // de l'infobulle.
-            bool changed = !_wasActive || full != _lastText;
+            //
+            // L'ICÔNE compte autant que le texte : deux piles identiques voisines donnent la même
+            // infobulle, et passer de l'une à l'autre restait muet.
+            object icon = _currentHoveredItemIconField?.GetValue(null);
+            bool changed = !_wasActive || full != _lastText || !ReferenceEquals(icon, _lastIcon);
             _lastText = full;
+            _lastIcon = icon;
             _wasActive = true;
-            if (!changed) return;
+            if (!changed || Time.unscaledTime < _mutedUntil) return;
 
-            TolkSpeech.Speak(BriefIfPossible(full, quantityPrefix), interrupt: true);
+            string spoken = BriefIfPossible(full, quantityPrefix);
+            if (Time.frameCount <= _prefixUntilFrame && !string.IsNullOrWhiteSpace(_prefix))
+                spoken = $"{_prefix}, {spoken}";
+            _prefix = null;
+
+            TolkSpeech.Speak(spoken, interrupt: true);
         }
+
+        private static object _lastIcon;
+        private static float _mutedUntil;
+        private static string _prefix;
+        private static int _prefixUntilFrame = -1;
+
+        /// <summary>Contexte (nom de la zone) à dire avant la prochaine infobulle.</summary>
+        public static void SetPendingPrefix(string prefix)
+        {
+            _prefix = prefix;
+            _prefixUntilFrame = Time.frameCount + 2;
+        }
+
+        /// <summary>Se tait un court instant (voir FocusReader.Mute).</summary>
+        public static void Mute(float seconds) => _mutedUntil = Time.unscaledTime + seconds;
 
         /// <summary>
         /// Dernier texte d'infobulle complet (nom + description), conservé même après fermeture

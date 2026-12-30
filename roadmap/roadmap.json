@@ -1,5 +1,5 @@
 {
-  "updated": "2026-08-27",
+  "updated": "2026-12-30",
   "legend": {
     "todo":     { "fr": "À tester",    "en": "To test",     "hint": { "fr": "jamais essayé en jeu", "en": "never tried in game" } },
     "fix":      { "fr": "À corriger",  "en": "Broken",      "hint": { "fr": "essayé, ne marche pas", "en": "tried, doesn't work" } },
@@ -227,6 +227,9 @@
         { "id": "confort-sac", "key": "Apostrophe, Antislash, Égal", "status": "todo",
           "action":   { "fr": "Trier le sac, demander son résumé, ranger dans les coffres proches.", "en": "Sort the bag, ask for its summary, store into nearby chests." },
           "expected": { "fr": "Les trois actions se font et sont confirmées vocalement.", "en": "All three happen and are confirmed aloud." } },
+        { "id": "coffre-transfert", "key": "Entrée, Maj + Entrée, Ctrl + Entrée", "status": "todo", "critical": true,
+          "action":   { "fr": "Dans un coffre : prendre et poser une pile, en transférer une, prendre un seul objet. Puis fermer et rouvrir.", "en": "In a chest: pick up and put down a stack, transfer one, take a single item. Then close and reopen." },
+          "expected": { "fr": "Chaque action est annoncée, et rien n'a disparu ni été dupliqué à la réouverture.", "en": "Every action is announced, and nothing has vanished or duplicated on reopening." } },
         { "id": "coffres", "key": "Flèches", "status": "todo",
           "action":   { "fr": "Ouvrir un coffre et naviguer dedans.", "en": "Open a chest and navigate inside." },
           "expected": { "fr": "Le contenu du coffre est une zone à part, avec ses propres frontières.", "en": "The chest's contents form their own zone, with their own edges." } }
@@ -573,6 +576,21 @@
         "en": "The mod is entirely local: it sends and receives nothing over the network, and your partners need install nothing to play with you. What remains is checking it announces only YOUR actions — a partner fishing next to you must not trigger your announcements. These points need a second person, so none has ever been tried."
       },
       "items": [
+        { "id": "coop-rejoindre", "key": "Menu principal", "status": "todo", "critical": true,
+          "action":   { "fr": "Multijoueur, Rejoindre, choisir la partie d'un ami, puis son personnage.", "en": "Multiplayer, Join, pick a friend's game, then your character." },
+          "expected": { "fr": "Une liste vocale des parties d'amis, pas la fenêtre Steam. La connexion aboutit.", "en": "A spoken list of friends' games, not the Steam window. The connection succeeds." } },
+        { "id": "coop-inviter", "key": "Ctrl + N", "status": "todo", "critical": true,
+          "action":   { "fr": "Héberger, ouvrir le menu Coopération, inviter un ami.", "en": "Host, open the Co-op menu, invite a friend." },
+          "expected": { "fr": "« Invitation envoyée » ; l'ami la reçoit et peut rejoindre.", "en": "\"Invitation sent\"; the friend receives it and can join." } },
+        { "id": "coop-ou-sont-ils", "key": "Ctrl + N", "status": "todo",
+          "action":   { "fr": "Demander où est le partenaire, dans la même zone puis dans une autre.", "en": "Ask where your partner is, in the same area and then another." },
+          "expected": { "fr": "Distance et direction, puis le nom de sa zone.", "en": "Distance and direction, then the name of their area." } },
+        { "id": "coop-dormir", "key": "—", "status": "todo",
+          "action":   { "fr": "Faire se coucher le partenaire.", "en": "Have your partner go to bed." },
+          "expected": { "fr": "« Untel veut dormir, 1 sur 2 au lit. »", "en": "\"So-and-so wants to sleep, 1 of 2 in bed.\"" } },
+        { "id": "coop-boss", "key": "Flèches, Entrée", "status": "todo",
+          "action":   { "fr": "Faire lancer le Roi des gelées ou l'arène par le partenaire.", "en": "Have your partner start the Slime Boss or the arena." },
+          "expected": { "fr": "Une liste « Rejoindre le combat » ou « Refuser ».", "en": "A \"Join the fight\" or \"Decline\" list." } },
         { "id": "coop-sans-mod", "key": "—", "status": "todo", "critical": true,
           "action":   { "fr": "Jouer avec quelqu'un qui n'a PAS installé le mod, une bonne session.", "en": "Play with someone who has NOT installed the mod, for a good session." },
           "expected": { "fr": "La partie se déroule normalement pour tous les deux. Votre partenaire ne constate aucune différence, aucun blocage, aucun décalage.", "en": "The game runs normally for both. Your partner notices no difference, no freeze, no desync." },

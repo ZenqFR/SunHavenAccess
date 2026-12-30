@@ -131,6 +131,10 @@ namespace SunHavenAccess.Speech
 
             _lastMessage = text;
             RecordInHistory(text);
+#if TESTHARNESS
+            Testing.TestHarness.Log((interrupt ? "! " : "  ") + text);
+            return;
+#endif
             bool spoken = false;
 
             if (_nvdaAvailable)

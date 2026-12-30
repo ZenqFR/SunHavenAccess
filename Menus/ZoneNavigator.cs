@@ -169,6 +169,9 @@ namespace SunHavenAccess.Menus
             return null;
         }
 
+        /// <summary>Zone de l'élément actuellement sélectionné.</summary>
+        internal static Zone CurrentZone() => ClassifyZone(CurrentSelection());
+
         public static void Move(int dx, int dy, bool crossZone)
         {
             GameObject currentGo = CurrentSelection();
@@ -184,7 +187,8 @@ namespace SunHavenAccess.Menus
             // Écrans sans zones connues du jeu (création de personnage, arbre de compétences,
             // relations...) : Ctrl+flèche y navigue entre bandes et colonnes déduites de la
             // disposition, puisqu'aucune table d'adjacence ne peut les décrire d'avance.
-            if (crossZone && zone == Zone.Generic && MoveAcrossBands(currentGo, dx, dy)) return;
+            // Sauf coffre ouvert : ses boutons ne sont qu'un appendice, Ctrl+flèche en revient.
+            if (crossZone && zone == Zone.Generic && !ChestOpen() && MoveAcrossBands(currentGo, dx, dy)) return;
 
             if (crossZone) MoveAcrossZones(currentGo, zone, dx, dy);
             else MoveWithinZone(currentGo, zone, dx, dy);
@@ -593,10 +597,30 @@ namespace SunHavenAccess.Menus
         /// </summary>
         private static bool ResolveAdjacent(Zone from, int dx, int dy, out Zone target)
         {
-            if (ChestOpen() && dx != 0 && (from == Zone.Backpack || from == Zone.ActionBar))
+            // Coffre ouvert : ni barre d'onglets ni panneaux, seulement le coffre, ses boutons
+            // (transférer, trier, renommer), le sac, la barre d'action et l'équipement.
+            if (ChestOpen())
             {
-                target = Zone.Chest;
-                return true;
+                if (from == Zone.Generic)
+                {
+                    target = Zone.Chest;
+                    return true;
+                }
+                if (dx != 0 && (from == Zone.Backpack || from == Zone.ActionBar))
+                {
+                    target = Zone.Chest;
+                    return true;
+                }
+                if (dy > 0 && (from == Zone.Backpack || from == Zone.Equipment))
+                {
+                    target = Zone.Chest;
+                    return true;
+                }
+                if (dy > 0 && from == Zone.Chest)
+                {
+                    target = Zone.Generic;
+                    return true;
+                }
             }
 
             // Depuis n'importe quel panneau d'onglet, Ctrl+haut ramène toujours à la barre
@@ -644,7 +668,7 @@ namespace SunHavenAccess.Menus
             return members != null && members.Count > 0;
         }
 
-        private static bool ChestOpen() => ItemIcon.ExternalInventory != null;
+        private static bool ChestOpen() => Info.ChestState.IsOpen;
 
         private static void MoveAcrossZones(GameObject currentGo, Zone zone, int dx, int dy)
         {
@@ -881,10 +905,22 @@ namespace SunHavenAccess.Menus
                 return ReadableTexts();
             }
 
-            return Object.FindObjectsOfType<Slot>()
+            List<Slot> slots = Object.FindObjectsOfType<Slot>()
                 .Where(s => s != null && s.gameObject.activeInHierarchy && ClassifyZone(s.gameObject) == zone)
-                .Select(s => s.gameObject)
                 .ToList();
+
+            // Coffre ouvert : la barre d'action du HUD reste affichée à côté de la copie que montre
+            // le coffre. Toucher à la première serait annulé à la fermeture (voir ChestState), on ne
+            // garde donc que les emplacements de la copie et du coffre.
+            if (ChestOpen())
+            {
+                List<Slot> live = slots.Where(s => ReferenceEquals(s.inventory, ItemIcon.PrimaryInventory)
+                                                   || ReferenceEquals(s.inventory, ItemIcon.ExternalInventory))
+                    .ToList();
+                if (live.Count > 0) slots = live;
+            }
+
+            return slots.Select(s => s.gameObject).ToList();
         }
 
         /// <summary>

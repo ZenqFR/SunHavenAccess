@@ -35,6 +35,9 @@ namespace SunHavenAccess.Patches
             if (string.IsNullOrWhiteSpace(text)) return;
 
             string clean = TextUtil.Clean(text);
+            // Écrit en dur en anglais dans le code du jeu, donc jamais traduit.
+            if (clean == "Someone is already using this.")
+                clean = Localization.Language.T("Quelqu'un utilise déjà ce coffre.", "Someone is already using this chest.");
             if (string.IsNullOrWhiteSpace(clean)) return;
 
             float now = Time.time;

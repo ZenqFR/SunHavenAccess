@@ -105,7 +105,11 @@ namespace SunHavenAccess.Input
             }
             if (Pressed(ModConfig.DescribeFront.Value)) TileCursor.AnnounceFront();
             if (Pressed(ModConfig.Position.Value)) TileCursor.AnnouncePosition();
-            if (Pressed(ModConfig.NextNpc.Value)) NPCFinder.AnnounceNext();
+            // Personnage proche, ou — avec Ctrl — où sont les autres joueurs.
+            if (Pressed(ModConfig.NextNpc.Value))
+            {
+                if (CtrlHeld()) CoopMenu.OpenStatus(); else NPCFinder.AnnounceNext();
+            }
             if (Pressed(ModConfig.ToggleVerbosity.Value)) TileCursor.ToggleVerbosity();
             if (Pressed(ModConfig.TurnLeft.Value)) TileCursor.Turn(-1);
             if (Pressed(ModConfig.TurnRight.Value)) TileCursor.Turn(1);
@@ -354,6 +358,9 @@ namespace SunHavenAccess.Input
             if (Pressed(ModConfig.MenuActivate.Value))
             {
                 if (selected == null) TolkSpeech.Speak("Aucun élément sélectionné.", true);
+                // Objets et emplacements d'abord : Entrée prend ou pose, Maj+Entrée transfère la
+                // pile (le jeu lit lui-même la touche Maj), Ctrl+Entrée fait le clic droit.
+                else if (ItemActions.TryActivate(selected, secondary: ctrl)) { }
                 else if (ctrl) MenuNavigator.SecondaryActivateObject(selected);
                 // Sur la barre d'onglets, valider OUVRE LA LISTE de l'onglet.
                 //

@@ -80,6 +80,8 @@ namespace SunHavenAccess.Menus
 
         private static bool MenuOpen()
         {
+            // Au menu principal, `InventoryOpen` parcourt toute la scène à chaque image pour ne rien trouver.
+            if (Player.Instance == null) return false;
             try { return UIHandler.InventoryOpen; }
             catch { return false; }
         }

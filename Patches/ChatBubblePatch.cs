@@ -1,22 +1,23 @@
 using HarmonyLib;
+using QFSW.QC;
 using UnityEngine;
 using Wish;
+using SunHavenAccess.Localization;
 using SunHavenAccess.Speech;
 using SunHavenAccess.Util;
 
 namespace SunHavenAccess.Patches
 {
     /// <summary>
-    /// Les bulles de discussion qui apparaissent au-dessus des personnages — répliques de PNJ en
-    /// passant, et messages des autres joueurs en coopération.
+    /// Les bulles de discussion au-dessus des personnages : les répliques de PNJ en passant.
     ///
     /// Le texte seul ne suffit pas : à l'écran, la bulle est ancrée au-dessus de celui qui parle,
-    /// et c'est cette position qui dit qui s'exprime. Sans la vue, une réplique arrivait sans
-    /// aucune attribution — impossible de distinguer un villageois d'un partenaire de jeu, ni de
-    /// savoir lequel de deux PNJ voisins vient de parler.
+    /// et c'est cette position qui dit qui s'exprime. `SetupNotification` reçoit justement le
+    /// transform de l'émetteur en premier paramètre ; on s'en sert pour le nommer.
     ///
-    /// `SetupNotification` reçoit justement le transform de l'émetteur en premier paramètre, pour
-    /// y accrocher la bulle. On s'en sert pour le nommer.
+    /// Les bulles des JOUEURS sont ignorées ici : elles ne portent que des messages de tchat, que
+    /// <see cref="ChatLogPatch"/> lit déjà avec le nom. Les lire aux deux endroits faisait entendre
+    /// chaque message deux fois.
     /// </summary>
     [HarmonyPatch(typeof(ChatBubble), "SetupNotification")]
     public static class ChatBubblePatch
@@ -26,25 +27,23 @@ namespace SunHavenAccess.Patches
 
         private static void Announce(Transform parent, string text)
         {
+            if (parent != null && parent.GetComponentInParent<Player>() != null) return;
+
             string clean = TextUtil.Clean(text);
             if (string.IsNullOrWhiteSpace(clean)) return;
 
             string speaker = SpeakerName(parent);
             TolkSpeech.Speak(
-                string.IsNullOrWhiteSpace(speaker)
-                    ? clean
-                    : SunHavenAccess.Localization.Language.Pair(speaker, clean),
+                string.IsNullOrWhiteSpace(speaker) ? clean : Language.Pair(speaker, clean),
                 interrupt: false);
         }
 
         /// <summary>
-        /// Qui parle, d'après l'objet auquel la bulle est accrochée.
+        /// Qui parle, d'après l'objet auquel la bulle est accrochée — en remontant la hiérarchie,
+        /// la bulle étant souvent rattachée à un point d'ancrage enfant du personnage.
         ///
-        /// On remonte la hiérarchie plutôt que de regarder le seul parent direct : la bulle est
-        /// souvent rattachée à un point d'ancrage enfant du personnage, pas au personnage lui-même.
-        ///
-        /// Renvoie null si rien de reconnaissable ne s'y trouve — auquel cas la réplique est lue
-        /// sans nom, ce qui reste préférable à un nom inventé.
+        /// Renvoie null si rien de reconnaissable ne s'y trouve : la réplique est alors lue sans
+        /// nom, ce qui reste préférable à un nom inventé.
         /// </summary>
         private static string SpeakerName(Transform parent)
         {
@@ -52,18 +51,6 @@ namespace SunHavenAccess.Patches
 
             try
             {
-                // Un autre joueur d'abord : c'est la distinction qui compte le plus en
-                // coopération, et un joueur n'est jamais un PNJ.
-                Player player = parent.GetComponentInParent<Player>();
-                if (player != null)
-                {
-                    if (player == Player.Instance) return SunHavenAccess.Localization.Language.T("Vous", "You");
-                    string playerName = TextUtil.Clean(player.name);
-                    return string.IsNullOrWhiteSpace(playerName)
-                        ? SunHavenAccess.Localization.Language.T("Un autre joueur", "Another player")
-                        : playerName;
-                }
-
                 NPCAI npc = parent.GetComponentInParent<NPCAI>();
                 if (npc != null)
                 {
@@ -78,34 +65,40 @@ namespace SunHavenAccess.Patches
     }
 
     /// <summary>
-    /// Le tchat écrit, distinct des bulles au-dessus des têtes.
-    ///
-    /// Sun Haven a deux canaux : la bulle éphémère ancrée au personnage, et le journal de tchat.
-    /// C'est ce second qui porte les échanges en coopération, et rien ne le lisait — un partenaire
-    /// pouvait écrire sans qu'on en sache jamais rien.
-    ///
-    /// Cette surcharge reçoit le nom de l'émetteur ET son message, ce qui évite d'avoir à deviner
-    /// qui parle. Le jeu la colore ensuite pour l'affichage ; on lit les deux morceaux avant
-    /// qu'il ne s'en mêle.
+    /// Le journal de tchat : tout ce qui s'y inscrit passe par `QuantumConsole.LogPlayerText`,
+    /// messages des autres joueurs comme avis de connexion. Un seul patch couvre les trois chemins
+    /// du jeu, au lieu d'un seul d'entre eux.
     /// </summary>
-    [HarmonyPatch(typeof(Player), nameof(Player.SendChatMessage), new System.Type[] { typeof(string), typeof(string) })]
+    [HarmonyPatch(typeof(QuantumConsole), "LogPlayerText")]
     public static class ChatLogPatch
     {
-        private static void Postfix(string characterName, string message) =>
-            PatchGuard.Run("ChatLog", () => Announce(characterName, message));
+        private static void Postfix(object[] __args) =>
+            PatchGuard.Run("ChatLog", () => Announce(__args != null && __args.Length > 0 ? __args[0] as string : null));
 
-        private static void Announce(string characterName, string message)
+        private static void Announce(string line)
         {
-            string cleanMessage = TextUtil.Clean(message);
-            if (string.IsNullOrWhiteSpace(cleanMessage)) return;
+            string clean = TextUtil.Clean(line);
+            if (string.IsNullOrWhiteSpace(clean)) return;
 
-            string cleanName = TextUtil.Clean(characterName);
+            // L'avis « untel Connected! » envoyé à la connexion double l'annonce d'arrivée.
+            if (clean.EndsWith("ed!") && clean.Contains(I2.Loc.ScriptLocalization.Connect)) return;
+
+            string spoken = clean;
+            int colon = clean.IndexOf(':');
+            if (colon > 0 && colon < 30)
+            {
+                string name = clean.Substring(0, colon).Trim();
+                string message = clean.Substring(colon + 1).Trim();
+                if (message.Length == 0) return;
+
+                spoken = name == GameSave.CurrentCharacter?.characterName
+                    ? Language.T($"Envoyé : {message}", $"Sent: {message}")
+                    : Language.T($"{name} écrit : {message}", $"{name} writes: {message}");
+            }
 
             // Sans interruption : un message qui arrive pendant qu'on écoute autre chose ne doit
             // pas couper la parole, contrairement à une alerte de combat.
-            TolkSpeech.Speak(
-                string.IsNullOrWhiteSpace(cleanName) ? cleanMessage : SunHavenAccess.Localization.Language.T($"{cleanName} écrit : {cleanMessage}", $"{cleanName} writes: {cleanMessage}"),
-                interrupt: false);
+            TolkSpeech.Speak(spoken, interrupt: false);
         }
     }
 }

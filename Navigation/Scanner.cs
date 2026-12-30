@@ -399,12 +399,10 @@ namespace SunHavenAccess.Navigation
 
             // Les joueurs ne vivent PAS dans la scène de la carte : Sun Haven charge chaque carte
             // en scène additive, alors que les joueurs sont dans une scène persistante. Le repli
-            // par nom de scène ci-dessous les aurait donc tous écartés en silence, et l'ajout des
-            // autres joueurs au scanner n'aurait rien donné du tout.
-            //
-            // Le filtre de distance suffit à les cantonner : un partenaire sur une autre carte est
-            // à des centaines de cases, donc hors rayon.
-            if (c is Player) return true;
+            // par nom de scène ci-dessous les aurait donc tous écartés. C'est le jeu qui dit dans
+            // quelle zone est chaque participant : la distance n'y suffit pas, deux cartes
+            // partageant les mêmes coordonnées.
+            if (c is Player partner) return Info.Party.SameArea(partner);
 
             // Un repère de favori est CRÉÉ par le mod : il n'appartient à aucune scène du jeu, et
             // le repli par nom l'écarterait systématiquement. Il n'est de toute façon construit
@@ -589,7 +587,7 @@ namespace SunHavenAccess.Navigation
                 _creatures = Object.FindObjectsOfType<EnemyAI>().Where(e => e is not NPCAI).Cast<Component>()
                     .Concat(Object.FindObjectsOfType<Animal>())
                     .Concat(Object.FindObjectsOfType<Pet>())
-                    .Concat(Object.FindObjectsOfType<Player>().Where(p => p != Player.Instance))
+                    .Concat(Object.FindObjectsOfType<Player>().Where(p => p != Player.Instance && Info.Party.SameArea(p)))
                     .ToArray();
             }
             catch { _creatures = System.Array.Empty<Component>(); }
@@ -755,8 +753,8 @@ namespace SunHavenAccess.Navigation
             // villageois.
             if (c is Player other && other != Player.Instance)
             {
-                string playerName = TextUtil.Clean(other.name);
-                return string.IsNullOrWhiteSpace(playerName) ? "Autre joueur" : $"{playerName}, joueur";
+                string playerName = Info.Party.NameOf(other);
+                return Language.T($"{playerName}, joueur", $"{playerName}, player");
             }
 
             if (c is FavoriteMarker favorite) return favorite.FavoriteName;

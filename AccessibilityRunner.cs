@@ -88,6 +88,12 @@ namespace SunHavenAccess
             ("SurvivalWarnings", SurvivalWarnings.Tick),
             ("CraftingMenu", Menus.CraftingMenu.Tick),
             ("ShopMenu", Menus.ShopMenu.Tick),
+            ("ChestAnnouncer", ChestAnnouncer.Tick),
+            ("ItemActions", ItemActions.Tick),
+            ("CoopMenu", Menus.CoopMenu.Tick),
+#if TESTHARNESS
+            ("TestHarness", Testing.TestHarness.Tick),
+#endif
         };
 
         /// <summary>

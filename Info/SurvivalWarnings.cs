@@ -105,13 +105,19 @@ namespace SunHavenAccess.Info
             int free;
             try
             {
-                var items = player.Inventory?.Items;
+                // Coffre ouvert : c'est la copie affichée qui fait foi (voir ChestState).
+                Inventory inventory = ChestState.Bag;
+                var items = inventory?.Items;
                 if (items == null) return;
 
-                // Un emplacement est libre s'il ne porte pas d'objet. Les emplacements verrouillés
-                // du sac, non encore achetés, portent une donnée : ils ne comptent donc pas comme
-                // libres, ce qui est le comportement voulu.
-                free = items.Count(s => s?.item == null);
+                // Un emplacement vide n'est PAS nul : le jeu y range l'objet numéro zéro. Tester la
+                // nullité annonçait « sac plein » au début de chaque partie, puis plus jamais.
+                // Le ramassage remplit le sac puis la barre d'action (0 à 49), pas l'équipement.
+                free = 0;
+                for (int i = 0; i < items.Count && i < inventory.maxSlots && i < 50; i++)
+                {
+                    if (items[i]?.item == null || items[i].item.ID() <= 0) free++;
+                }
             }
             catch { return; }
 

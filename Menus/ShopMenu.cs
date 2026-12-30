@@ -35,6 +35,7 @@ namespace SunHavenAccess.Menus
 
         /// <summary>Instant limite d'attente des articles ; zéro quand on n'attend rien.</summary>
         private static float _waitUntil;
+        private static float _nextPoll;
 
         [HarmonyPatch(typeof(ShopUI), nameof(ShopUI.OpenUI))]
         public static class OpenPatch
@@ -61,6 +62,8 @@ namespace SunHavenAccess.Menus
         internal static void Tick()
         {
             if (_waitUntil == 0f) return; // rien en attente : coût nul
+            if (Time.unscaledTime < _nextPoll) return;
+            _nextPoll = Time.unscaledTime + 0.1f;
 
             if (Time.unscaledTime > _waitUntil)
             {
@@ -216,31 +219,40 @@ namespace SunHavenAccess.Menus
 
         /// <summary>
         /// Le prix unitaire, dans la monnaie réellement demandée. Une boutique peut vendre contre
-        /// des pièces, des billets ou des orbes, et annoncer « pièces » partout ferait croire qu'on
-        /// peut payer avec ce qu'on n'a pas.
+        /// des pièces, des billets, des orbes ou un OBJET, et annoncer « pièces » partout ferait
+        /// croire qu'on peut payer avec ce qu'on n'a pas.
         /// </summary>
         private static string UnitPrice(BuyableItem item)
         {
-            if (item.coinsPrice > 0)
-                return Localization.Language.T($"{item.coinsPrice} pièces", $"{item.coinsPrice} coins");
-            if (item.ticketsPrice > 0)
-                return Localization.Language.T($"{item.ticketsPrice} billets", $"{item.ticketsPrice} tickets");
-            if (item.orbsPrice > 0)
-                return Localization.Language.T($"{item.orbsPrice} orbes", $"{item.orbsPrice} orbs");
+            if (UnitCost(item) > 0) return $"{UnitCost(item)} {Currency(item)}";
 
             string text = TextUtil.Clean(item.priceTMP?.text);
             return string.IsNullOrWhiteSpace(text) ? null : text;
         }
 
+        // Le jeu range le prix en objets dans `coinsPrice` quand une monnaie-objet est désignée.
         private static int UnitCost(BuyableItem item) =>
-            item.coinsPrice > 0 ? item.coinsPrice
+            item.itemToUseAsCurrency != null || item.coinsPrice > 0 ? item.coinsPrice
             : item.ticketsPrice > 0 ? item.ticketsPrice
             : item.orbsPrice;
 
-        private static string Currency(BuyableItem item) =>
-            item.coinsPrice > 0 ? Localization.Language.T("pièces", "coins")
-            : item.ticketsPrice > 0 ? Localization.Language.T("billets", "tickets")
-            : Localization.Language.T("orbes", "orbs");
+        private static string Currency(BuyableItem item)
+        {
+            if (item.itemToUseAsCurrency != null) return ItemNames.Get(item.itemToUseAsCurrency.id);
+            return item.coinsPrice > 0 ? Localization.Language.T("pièces", "coins")
+                : item.ticketsPrice > 0 ? Localization.Language.T("billets", "tickets")
+                : Localization.Language.T("orbes", "orbs");
+        }
+
+        /// <summary>Ce qu'on possède dans la monnaie de cet article.</summary>
+        private static int Owned(BuyableItem item)
+        {
+            if (item.itemToUseAsCurrency != null)
+                return Player.Instance.Inventory.GetAmount(item.itemToUseAsCurrency.id);
+            return item.coinsPrice > 0 ? GameSave.Coins
+                : item.ticketsPrice > 0 ? GameSave.Tickets
+                : GameSave.Orbs;
+        }
 
         private static string Purse()
         {
@@ -321,19 +333,11 @@ namespace SunHavenAccess.Menus
 
             try
             {
-                // On ne raisonne que sur les pièces : c'est la seule bourse que le mod sait lire de
-                // façon sûre, et dire un chiffre faux serait pire que se taire.
-                if (item.coinsPrice <= 0)
-                    return Localization.Language.T(
-                        $"{name} se paie en {Currency(item)}, {unit} l'unité.",
-                        $"{name} is paid in {Currency(item)}, {unit} each.");
-
-                int coins = GameSave.Coins;
-                int count = coins / unit;
-
+                int owned = Owned(item);
+                string currency = Currency(item);
                 return Localization.Language.T(
-                    $"{unit} pièces l'unité. Vous avez {coins} pièces, de quoi en prendre {count}.",
-                    $"{unit} coins each. You have {coins} coins, enough for {count}.");
+                    $"{unit} {currency} l'unité. Vous en avez {owned}, de quoi prendre {owned / unit} fois cet article.",
+                    $"{unit} {currency} each. You have {owned}, enough for {owned / unit} of this item.");
             }
             catch { return Localization.Language.T("Prix inconnu.", "Price unknown."); }
         }
@@ -384,6 +388,9 @@ namespace SunHavenAccess.Menus
                 for (int i = 0; i < amount; i++)
                 {
                     if (item == null || item.buyButton == null || !item.buyButton.interactable) break;
+                    // Le bouton ne se grise qu'à l'image suivante, et la boutique ignore en silence un
+                    // achat trop cher : sans ce test on annonçait des achats qui n'avaient pas eu lieu.
+                    if (unit > 0 && Owned(item) < unit) break;
                     item.buyButton.onClick.Invoke();
                     done++;
                 }

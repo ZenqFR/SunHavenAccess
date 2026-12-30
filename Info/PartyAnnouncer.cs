@@ -2,55 +2,46 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Wish;
+using SunHavenAccess.Cursor;
+using SunHavenAccess.Localization;
 using SunHavenAccess.Speech;
-using SunHavenAccess.Util;
 
 namespace SunHavenAccess.Info
 {
     /// <summary>
-    /// Annonce l'arrivée et le départ des autres joueurs.
+    /// La coopération : qui arrive, qui part, qui veut dormir, et où est chacun.
     ///
-    /// En coopération, un joueur voyant sait d'un coup d'œil s'il est seul. Sans cette annonce, on
-    /// ne l'apprend qu'en le heurtant au scanner — ou pas du tout, s'il repart entre-temps. C'est
-    /// une information de présence, la plus élémentaire qui soit, et elle n'existait pas.
+    /// Un joueur voyant sait d'un coup d'œil s'il est seul, où est son partenaire, et lit le
+    /// compteur « 1/2 » quand l'autre s'est couché. Sans ces annonces, on attendait indéfiniment
+    /// que la journée se termine sans savoir qu'il manquait quelqu'un.
     ///
-    /// La détection se fait par comparaison des joueurs présents d'un instant à l'autre, sans
-    /// s'accrocher à un événement réseau du jeu : aucun n'est exposé publiquement, et un point
-    /// d'accroche deviné se briserait à la première mise à jour. Comparer ce qui est réellement là
-    /// fonctionne quel que soit le chemin qu'a pris le jeu pour l'y mettre.
+    /// La détection compare les participants d'un instant à l'autre, sans s'accrocher à un
+    /// événement réseau : ce que contient la liste du jeu fait foi, quel que soit le chemin qui
+    /// l'y a mis.
     /// </summary>
     public static class PartyAnnouncer
     {
-        private const float Interval = 1.5f;
+        private const float Interval = 1f;
 
         /// <summary>
-        /// Nombre de relevés d'absence avant d'annoncer un départ, soit un peu plus de quatre
-        /// secondes.
-        ///
-        /// Sun Haven charge chaque carte comme une scène additionnelle et reconstruit les joueurs
-        /// au passage : un partenaire disparaît donc réellement, quelques secondes, chaque fois
-        /// qu'il franchit une porte. Annoncer son départ aussitôt donnerait « untel a quitté la
-        /// partie » suivi de « untel a rejoint la partie » à chaque bâtiment qu'il traverse.
+        /// Participants connus, par leur numéro réseau, avec leur nom — qu'il faut retenir pour
+        /// pouvoir nommer celui qui vient de partir.
         /// </summary>
-        private const int MissesBeforeLeaving = 3;
+        private static readonly Dictionary<uint, string> _known = new Dictionary<uint, string>();
 
-        /// <summary>
-        /// Joueurs connus, par NOM et non par identifiant d'objet : le changement de carte détruit
-        /// puis recrée le joueur, donc son identifiant Unity change alors que c'est la même
-        /// personne. Deux partenaires portant le même nom se confondraient, mais la conséquence se
-        /// limite à une annonce manquée.
-        /// </summary>
-        private static readonly HashSet<string> _known = new HashSet<string>();
-
-        /// <summary>Relevés consécutifs où un joueur connu n'a pas été retrouvé.</summary>
-        private static readonly Dictionary<string, int> _missing = new Dictionary<string, int>();
+        private static readonly HashSet<uint> _sleeping = new HashSet<uint>();
 
         /// <summary>
         /// Vrai une fois le premier relevé fait. À l'arrivée dans une partie déjà peuplée, les
-        /// joueurs présents ne « rejoignent » pas : ils sont là. Les annoncer comme des arrivées
-        /// serait faux, et bruyant au pire moment — celui où le jeu parle déjà beaucoup.
+        /// joueurs présents ne « rejoignent » pas : ils sont là.
         /// </summary>
         private static bool _seeded;
+
+        /// <summary>
+        /// Les participants n'apparaissent pas tous au même instant à la connexion : on attend un
+        /// peu avant de considérer qu'un nouveau venu est une arrivée.
+        /// </summary>
+        private static float _seedUntil;
 
         private static float _nextCheck;
 
@@ -59,63 +50,122 @@ namespace SunHavenAccess.Info
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + Interval;
 
-            // Hors partie — menus, écran de chargement — il n'y a personne à suivre, et le prochain
-            // retour en jeu doit repartir d'une page blanche plutôt que d'annoncer le départ de
-            // toute une partie qu'on vient simplement de quitter.
-            if (Player.Instance == null)
+            // Hors partie coopérative, il n'y a personne à suivre, et le prochain retour doit
+            // repartir d'une page blanche.
+            if (!Party.Active)
             {
                 _seeded = false;
+                _seedUntil = 0f;
                 _known.Clear();
-                _missing.Clear();
+                _sleeping.Clear();
                 return;
             }
 
-            HashSet<string> present = Present();
+            if (_seedUntil == 0f) _seedUntil = Time.unscaledTime + 5f;
 
-            if (!_seeded)
+            var present = new Dictionary<uint, NetworkGamePlayer>();
+            foreach (NetworkGamePlayer other in Party.Others())
             {
-                _seeded = true;
-                foreach (string name in present) _known.Add(name);
-                return;
+                // Le nom arrive par le réseau un instant après le joueur lui-même.
+                if (!string.IsNullOrWhiteSpace(other.playerName)) present[other.netId] = other;
             }
 
-            foreach (string name in present)
+            foreach (var pair in present)
             {
-                _missing.Remove(name);
-                if (!_known.Add(name)) continue; // déjà connu
-
-                TolkSpeech.Speak($"{name} a rejoint la partie.", false);
+                if (_known.ContainsKey(pair.Key)) continue;
+                _known[pair.Key] = Party.Name(pair.Value);
+                if (_seeded)
+                    TolkSpeech.Speak(Language.T($"{_known[pair.Key]} a rejoint la partie.",
+                                                $"{_known[pair.Key]} joined the game."), false);
             }
 
-            foreach (string name in _known.ToList())
+            foreach (uint id in _known.Keys.Where(k => !present.ContainsKey(k)).ToList())
             {
-                if (present.Contains(name)) continue;
+                TolkSpeech.Speak(Language.T($"{_known[id]} a quitté la partie.",
+                                            $"{_known[id]} left the game."), false);
+                _known.Remove(id);
+                _sleeping.Remove(id);
+            }
 
-                _missing.TryGetValue(name, out int misses);
-                misses++;
-                _missing[name] = misses;
-                if (misses < MissesBeforeLeaving) continue;
+            CheckSleep(present);
+            if (Time.unscaledTime >= _seedUntil) _seeded = true;
+        }
 
-                TolkSpeech.Speak($"{name} a quitté la partie.", false);
-                _known.Remove(name);
-                _missing.Remove(name);
+        /// <summary>« Untel s'est couché, 1 sur 2. » — ce que le jeu n'affiche qu'en chiffres.</summary>
+        private static void CheckSleep(Dictionary<uint, NetworkGamePlayer> others)
+        {
+            int total = 0, asleep = 0;
+            foreach (NetworkGamePlayer participant in Party.All())
+            {
+                total++;
+                if (participant.sleeping) asleep++;
+            }
+
+            foreach (var pair in others)
+            {
+                bool sleeping = pair.Value.sleeping;
+                if (sleeping == _sleeping.Contains(pair.Key)) continue;
+
+                if (sleeping) _sleeping.Add(pair.Key);
+                else _sleeping.Remove(pair.Key);
+
+                // Au matin tout le monde se lève d'un coup : la fin de journée le dit déjà.
+                if (!sleeping && asleep == 0) continue;
+
+                string name = Party.Name(pair.Value);
+                TolkSpeech.Speak(sleeping
+                    ? Language.T($"{name} veut dormir. {asleep} sur {total} au lit.",
+                                 $"{name} wants to sleep. {asleep} of {total} in bed.")
+                    : Language.T($"{name} s'est relevé. {asleep} sur {total} au lit.",
+                                 $"{name} got up. {asleep} of {total} in bed."), false);
             }
         }
 
-        private static HashSet<string> Present()
+        /// <summary>
+        /// Où sont les autres : distance et direction dans la même zone, nom de la zone sinon.
+        /// </summary>
+        public static void AnnounceStatus()
         {
-            var result = new HashSet<string>();
-            try
+            if (!Party.Active)
             {
-                foreach (Player p in Object.FindObjectsOfType<Player>())
-                {
-                    if (p == null || p == Player.Instance) continue;
-                    string name = TextUtil.Clean(p.name);
-                    result.Add(string.IsNullOrWhiteSpace(name) ? "Un autre joueur" : name);
-                }
+                TolkSpeech.Speak(Language.T("Vous ne jouez pas en coopération.",
+                                            "You are not playing co-op."), true);
+                return;
             }
-            catch { /* scène en cours de chargement : on réessaiera au prochain relevé */ }
-            return result;
+
+            var lines = new List<string>();
+            foreach (NetworkGamePlayer other in Party.Others())
+                lines.Add(Describe(other));
+
+            TolkSpeech.Speak(lines.Count == 0
+                ? Language.T("Vous êtes seul dans la partie.", "You are alone in the game.")
+                : string.Join(" ", lines), true);
+        }
+
+        internal static string Describe(NetworkGamePlayer other)
+        {
+            string name = Party.Name(other);
+            string where;
+
+            if (Party.SameArea(other) && other.player != null && Player.Instance != null)
+            {
+                Vector3 delta = other.player.transform.position - Player.Instance.transform.position;
+                int distance = Mathf.RoundToInt(new Vector2(delta.x, delta.y / 1.4142135f).magnitude);
+                string bearing = Strings.BearingName(delta);
+                where = distance <= 1
+                    ? Language.T("juste à côté", "right next to you")
+                    : Language.T($"à {distance} cases, {bearing}", $"{distance} tiles away, {bearing}");
+            }
+            else
+            {
+                string area = Party.AreaName(other);
+                where = area != null
+                    ? Language.T($"dans une autre zone : {area}", $"in another area: {area}")
+                    : Language.T("dans une autre zone", "in another area");
+            }
+
+            string bed = other.sleeping ? Language.T(", au lit", ", in bed") : string.Empty;
+            return $"{name}, {where}{bed}.";
         }
     }
 }

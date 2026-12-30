@@ -2,11 +2,11 @@
 
 Généré depuis `roadmap/roadmap.json` par `roadmap/build-roadmap.ps1`. **Ne pas éditer à la main.**
 
-Mis à jour le 2026-08-27 — **11 sur 135 au point** (8 %).
+Mis à jour le 2026-12-30 — **11 sur 141 au point** (8 %).
 
 | Marque | État | Sens | Nombre |
 |---|---|---|---|
-| `[ ]` | À tester | jamais essayé en jeu | 116 |
+| `[ ]` | À tester | jamais essayé en jeu | 122 |
 | `[!]` | À corriger | essayé, ne marche pas | 8 |
 | `[~]` | À optimiser | marche, mais perfectible | 0 |
 | `[x]` | Au point | essayé, rien à redire | 11 |
@@ -211,6 +211,9 @@ La navigation dans les menus a été entièrement refaite et n'a jamais été co
 - [ ] **sac-confort-sac** — touche : Apostrophe, Antislash, Égal
   - Faire : Trier le sac, demander son résumé, ranger dans les coffres proches.
   - Attendu : Les trois actions se font et sont confirmées vocalement.
+- [ ] **sac-coffre-transfert** ⚠️ — touche : Entrée, Maj + Entrée, Ctrl + Entrée
+  - Faire : Dans un coffre : prendre et poser une pile, en transférer une, prendre un seul objet. Puis fermer et rouvrir.
+  - Attendu : Chaque action est annoncée, et rien n'a disparu ni été dupliqué à la réouverture.
 - [ ] **sac-coffres** — touche : Flèches
   - Faire : Ouvrir un coffre et naviguer dedans.
   - Attendu : Le contenu du coffre est une zone à part, avec ses propres frontières.
@@ -491,6 +494,21 @@ Le mod parle désormais anglais, en suivant la langue du jeu. Le français reste
 
 Le mod est entièrement local : il n'envoie ni ne reçoit rien sur le réseau, et vos partenaires n'ont rien à installer pour jouer avec vous. Reste à vérifier qu'il ne vous annonce que VOS actions — un partenaire qui pêche à côté ne doit pas déclencher vos annonces. Ces points demandent une seconde personne, et n'ont donc jamais pu être essayés.
 
+- [ ] **cooperation-coop-rejoindre** ⚠️ — touche : Menu principal
+  - Faire : Multijoueur, Rejoindre, choisir la partie d'un ami, puis son personnage.
+  - Attendu : Une liste vocale des parties d'amis, pas la fenêtre Steam. La connexion aboutit.
+- [ ] **cooperation-coop-inviter** ⚠️ — touche : Ctrl + N
+  - Faire : Héberger, ouvrir le menu Coopération, inviter un ami.
+  - Attendu : « Invitation envoyée » ; l'ami la reçoit et peut rejoindre.
+- [ ] **cooperation-coop-ou-sont-ils** — touche : Ctrl + N
+  - Faire : Demander où est le partenaire, dans la même zone puis dans une autre.
+  - Attendu : Distance et direction, puis le nom de sa zone.
+- [ ] **cooperation-coop-dormir** — touche : —
+  - Faire : Faire se coucher le partenaire.
+  - Attendu : « Untel veut dormir, 1 sur 2 au lit. »
+- [ ] **cooperation-coop-boss** — touche : Flèches, Entrée
+  - Faire : Faire lancer le Roi des gelées ou l'arène par le partenaire.
+  - Attendu : Une liste « Rejoindre le combat » ou « Refuser ».
 - [ ] **cooperation-coop-sans-mod** ⚠️ — touche : —
   - Faire : Jouer avec quelqu'un qui n'a PAS installé le mod, une bonne session.
   - Attendu : La partie se déroule normalement pour tous les deux. Votre partenaire ne constate aucune différence, aucun blocage, aucun décalage.

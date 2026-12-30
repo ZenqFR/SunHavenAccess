@@ -42,14 +42,19 @@ namespace SunHavenAccess
             CombatStateAnnouncer.Init();
             QuestAnnouncer.Init();
 
+            // Classe par classe, et non `PatchAll()` : celui-ci s'arrête au premier point
+            // d'accroche introuvable, et une seule méthode renommée par une mise à jour du jeu
+            // désactivait alors tous les patches suivants — la parole comprise.
             _harmony = new Harmony(PluginGuid);
-            try
+            int failed = 0;
+            foreach (System.Type type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
             {
-                _harmony.PatchAll();
-            }
-            catch (System.Exception e)
-            {
-                Log.LogError("PatchAll() a levé une exception : " + e);
+                try { _harmony.CreateClassProcessor(type).Patch(); }
+                catch (System.Exception e)
+                {
+                    failed++;
+                    Log.LogError($"Point d'accroche {type.Name} non posé : {e}");
+                }
             }
 
             Log.LogInfo($"{PluginName} {PluginVersion} chargé.");
@@ -57,6 +62,10 @@ namespace SunHavenAccess
             TolkSpeech.Speak(SunHavenAccess.Localization.Language.T(
                 $"Mod d'accessibilité Sun Haven chargé. Touche {helpKey} pour l'aide.",
                 $"Sun Haven Access loaded. Press {helpKey} for help."), true);
+            if (failed > 0)
+                TolkSpeech.Speak(SunHavenAccess.Localization.Language.T(
+                    "Attention : certaines annonces sont désactivées, le jeu a changé.",
+                    "Warning: some announcements are disabled, the game has changed."), false);
         }
 
         private void OnDestroy()

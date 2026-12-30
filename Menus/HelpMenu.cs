@@ -322,7 +322,16 @@ namespace SunHavenAccess.Menus
             "aux flèches, puis vous entrez dans celui que vous voulez.",
 
             $"Ranger son sac. {K(ModConfig.SortBackpack)} trie le sac. {K(ModConfig.AnnounceContents)} en donne un résumé. " +
-            $"{K(ModConfig.StoreInChests)} range dans les coffres proches. Les touches 1 à 0 envoient l'objet sélectionné vers la barre d'action, ou l'en retirent.",
+            $"{K(ModConfig.StoreInChests)} envoie dans les coffres proches ce qu'ils contiennent déjà, sans toucher à la barre d'action. " +
+            "Les touches 1 à 0 envoient l'objet sélectionné vers la barre d'action, ou l'en retirent.",
+
+            "Les coffres. À l'ouverture, le mod annonce le coffre, ce qu'il contient et les places libres. " +
+            "Les flèches passent du sac au coffre et retour. Entrée prend la pile en main ou la pose, " +
+            "Majuscule plus Entrée l'envoie de l'autre côté d'un seul geste, Contrôle plus Entrée prend un seul objet. " +
+            "Chaque action dit ce qui s'est passé. " +
+            $"{K(ModConfig.SortBackpack)} trie le coffre quand vous êtes dedans, le sac sinon. " +
+            $"{K(ModConfig.AnnounceContents)} relit le contenu. {K(ModConfig.StoreInChests)} vide dans ce coffre ce qu'il contient déjà. " +
+            "Échap ferme le coffre.",
 
             $"Poser un meuble ou un bâtiment. Gardez l'objet en main et activez le curseur libre pour viser : " +
             $"le mod annonce dès que l'emplacement visé devient valide ou invalide. {K(ModConfig.PlacementStatus)} redit l'état du placement en cours.",
@@ -377,9 +386,20 @@ namespace SunHavenAccess.Menus
             "Un emplacement libre lance directement une nouvelle partie. " +
             $"Échap referme la liste, et {K(ModConfig.SaveList)} la rouvre.",
 
-            "Les autres joueurs. En coopération, le mod annonce qui rejoint la partie et qui la quitte. " +
-            "Les autres joueurs apparaissent aussi dans la catégorie Personnages du scanner, distingués des personnages du jeu. " +
-            "Le mod n'annonce que VOS actions : les coups reçus, les prises à la pêche et les récoltes de vos partenaires restent silencieux. " +
+            "Jouer à plusieurs : héberger. Au menu principal, Multijoueur puis Héberger, choisissez votre personnage : " +
+            $"la partie s'ouvre et le mod le dit. En jeu, Contrôle plus {K(ModConfig.NextNpc)} ouvre le menu Coopération, " +
+            "où « Inviter un ami Steam » liste vos amis en ligne.",
+
+            "Jouer à plusieurs : rejoindre. Au menu principal, Multijoueur puis Rejoindre ouvre la liste des parties " +
+            "de vos amis, à la place de la fenêtre Steam que le lecteur d'écran ne lit pas. Choisissez une partie, " +
+            "puis votre personnage. Une invitation reçue pendant que le jeu est ouvert est annoncée et figure dans cette liste.",
+
+            "Les autres joueurs. Le mod annonce qui rejoint la partie, qui la quitte, et qui veut dormir, avec le " +
+            "nombre de joueurs au lit : la journée ne se termine que quand tout le monde est couché. " +
+            $"Contrôle plus {K(ModConfig.NextNpc)} dit où est chacun, distance et direction, ou nom de sa zone. " +
+            "Les autres joueurs apparaissent aussi dans la catégorie Personnages du scanner quand ils sont dans votre zone. " +
+            "Si l'un d'eux lance un combat contre un boss, le mod vous propose de le rejoindre ou de refuser. " +
+            "Les coups reçus, les prises à la pêche et les récoltes de vos partenaires restent silencieux. " +
             "Vos partenaires n'ont rien à installer pour jouer avec vous.",
 
             "La création de personnage. L'écran a trois colonnes : les catégories à gauche, les choix de la catégorie courante au centre, " +
@@ -387,7 +407,8 @@ namespace SunHavenAccess.Menus
             "Un nom et une date d'anniversaire sont obligatoires : le mod annonce ce qui manque encore, et le dit quand tout est prêt. " +
             $"{K(ModConfig.AppearancePrevious)} et {K(ModConfig.AppearanceNext)} parcourent aussi les options d'apparence, Contrôle plus l'une ou l'autre change de catégorie.",
 
-            $"Parler dans le tchat. {K(ModConfig.ChatOpenKey)} ouvre le tchat ou la console du jeu — Entrée ne le fait pas, elle sert à valider dans les menus.",
+            $"Parler dans le tchat. {K(ModConfig.ChatOpenKey)} ouvre le tchat ou la console du jeu — Entrée ne le fait pas, elle sert à valider dans les menus. " +
+            "Pendant que le tchat est ouvert, la frappe est lue et les touches du mod sont suspendues. Les messages reçus sont lus avec le nom de leur auteur.",
 
             $"Vérifier que le son marche. {K(ModConfig.TestTone)} joue un son Windows indépendant de la synthèse vocale : " +
             "si vous l'entendez sans entendre de parole, le problème vient du lecteur d'écran et non du mod.",
@@ -472,7 +493,16 @@ namespace SunHavenAccess.Menus
             "then enter the one you want.",
 
             $"Tidying your bag. {K(ModConfig.SortBackpack)} sorts the bag. {K(ModConfig.AnnounceContents)} gives a summary of it. " +
-            $"{K(ModConfig.StoreInChests)} puts things away in nearby chests. The 1 to 0 keys send the selected item to the action bar, or take it off.",
+            $"{K(ModConfig.StoreInChests)} sends to nearby chests what they already hold, leaving the action bar alone. " +
+            "The 1 to 0 keys send the selected item to the action bar, or take it off.",
+
+            "Chests. On opening, the mod announces the chest, what it holds and the free slots. " +
+            "The arrows go from your bag to the chest and back. Enter picks a stack up or puts it down, " +
+            "Shift plus Enter sends it to the other side in one go, Control plus Enter takes a single item. " +
+            "Every action says what happened. " +
+            $"{K(ModConfig.SortBackpack)} sorts the chest when you are in it, the bag otherwise. " +
+            $"{K(ModConfig.AnnounceContents)} reads the contents again. {K(ModConfig.StoreInChests)} empties into this chest what it already holds. " +
+            "Escape closes the chest.",
 
             $"Placing furniture or a building. Keep the item in hand and turn on the free cursor to aim: " +
             $"the mod announces the moment the targeted spot becomes valid or invalid. {K(ModConfig.PlacementStatus)} repeats the state of the placement in progress.",
@@ -520,9 +550,20 @@ namespace SunHavenAccess.Menus
             "An empty slot starts a new game directly. " +
             $"Escape closes the list, and {K(ModConfig.SaveList)} reopens it.",
 
-            "Other players. In co-op, the mod announces who joins the game and who leaves. " +
-            "Other players also appear in the scanner's Characters category, kept distinct from the game's own characters. " +
-            "The mod announces only YOUR actions: hits taken, catches and harvests by your partners stay silent. " +
+            "Playing together: hosting. From the main menu, Multiplayer then Host, choose your character: " +
+            $"the game opens and the mod says so. In game, Control plus {K(ModConfig.NextNpc)} opens the Co-op menu, " +
+            "where \"Invite a Steam friend\" lists your online friends.",
+
+            "Playing together: joining. From the main menu, Multiplayer then Join opens the list of your friends' games, " +
+            "instead of the Steam window the screen reader cannot read. Choose a game, then your character. " +
+            "An invitation received while the game is open is announced and appears in that list.",
+
+            "Other players. The mod announces who joins the game, who leaves, and who wants to sleep, with the number " +
+            "of players in bed: the day only ends once everyone is in bed. " +
+            $"Control plus {K(ModConfig.NextNpc)} says where everyone is, distance and direction, or the name of their area. " +
+            "Other players also appear in the scanner's Characters category when they are in your area. " +
+            "If one of them starts a boss fight, the mod offers to join it or decline. " +
+            "Hits taken, catches and harvests by your partners stay silent. " +
             "Your partners have nothing to install to play with you.",
 
             "Character creation. The screen has three columns: categories on the left, the current category's choices in the centre, " +
@@ -530,7 +571,8 @@ namespace SunHavenAccess.Menus
             "A name and a birthday are required: the mod announces what is still missing, and says so when everything is ready. " +
             $"{K(ModConfig.AppearancePrevious)} and {K(ModConfig.AppearanceNext)} also browse the appearance options, Control plus either one changes category.",
 
-            $"Talking in chat. {K(ModConfig.ChatOpenKey)} opens the game's chat or console — Enter does not, it confirms in menus.",
+            $"Talking in chat. {K(ModConfig.ChatOpenKey)} opens the game's chat or console — Enter does not, it confirms in menus. " +
+            "While chat is open, your typing is read and the mod's keys are suspended. Incoming messages are read with their author's name.",
 
             $"Checking that sound works. {K(ModConfig.TestTone)} plays a Windows sound independent of speech: " +
             "if you hear it but hear no speech, the problem is the screen reader and not the mod.",

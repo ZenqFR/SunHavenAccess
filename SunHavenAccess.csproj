@@ -17,6 +17,7 @@
     <ManagedDir>$(GameDir)\Sun Haven_Data\Managed</ManagedDir>
     <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
     <PluginOutDir>$(GameDir)\BepInEx\plugins\SunHavenAccess</PluginOutDir>
+    <DefineConstants Condition="'$(TestHarness)'=='true'">$(DefineConstants);TESTHARNESS</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -44,6 +45,14 @@
     <!-- Unity -->
     <Reference Include="UnityEngine">
       <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ScreenCaptureModule">
+      <HintPath>$(ManagedDir)\UnityEngine.ScreenCaptureModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MemoryPack.Core">
+      <HintPath>$(ManagedDir)\MemoryPack.Core.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
@@ -126,6 +135,10 @@
     </Reference>
     <Reference Include="QFSW.QC">
       <HintPath>$(ManagedDir)\QFSW.QC.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="com.rlabrecque.steamworks.net">
+      <HintPath>$(ManagedDir)\com.rlabrecque.steamworks.net.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="I2Localization">
